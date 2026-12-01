@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row_container"
+    android:layout_width="match_parent"
+    android:layout_height="30dp"
+    android:minHeight="30dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:background="@drawable/widget_small_icon_bg"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/iv_row_icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/ic_subj_default" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tv_row_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#F5F5F7"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tv_row_time"
+        android:layout_width="40dp"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:textColor="#B8BCC4"
+        android:textSize="10.5sp" />
+</LinearLayout>

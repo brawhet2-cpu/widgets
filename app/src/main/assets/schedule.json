@@ -1,0 +1,331 @@
+{
+  "profile": "11 тех",
+  "bells": [
+    {
+      "number": 1,
+      "start": "08:10",
+      "end": "08:50"
+    },
+    {
+      "number": 2,
+      "start": "09:00",
+      "end": "09:40"
+    },
+    {
+      "number": 3,
+      "start": "09:50",
+      "end": "10:30"
+    },
+    {
+      "number": 4,
+      "start": "10:50",
+      "end": "11:30"
+    },
+    {
+      "number": 5,
+      "start": "11:45",
+      "end": "12:25"
+    },
+    {
+      "number": 6,
+      "start": "12:35",
+      "end": "13:15"
+    },
+    {
+      "number": 7,
+      "start": "13:20",
+      "end": "14:00"
+    },
+    {
+      "number": 8,
+      "start": "14:05",
+      "end": "14:45"
+    },
+    {
+      "number": 9,
+      "start": "14:50",
+      "end": "15:30"
+    },
+    {
+      "number": 10,
+      "start": "15:35",
+      "end": "16:15"
+    }
+  ],
+  "schedule": {
+    "mon": [
+      {
+        "id": "mon-1",
+        "lessonNumber": 1,
+        "subject": "Физика",
+        "shortName": "Физика",
+        "icon": "physics",
+        "cancelled": true
+      },
+      {
+        "id": "mon-3",
+        "lessonNumber": 3,
+        "subject": "География (Б)",
+        "shortName": "География",
+        "icon": "geography"
+      },
+      {
+        "id": "mon-4",
+        "lessonNumber": 4,
+        "subject": "Русский язык",
+        "shortName": "Рус. яз",
+        "icon": "russian"
+      },
+      {
+        "id": "mon-5",
+        "lessonNumber": 5,
+        "subject": "Алгебра (П)",
+        "shortName": "Алгебра",
+        "icon": "algebra"
+      },
+      {
+        "id": "mon-6",
+        "lessonNumber": 6,
+        "subject": "История (Б)",
+        "shortName": "История",
+        "icon": "history"
+      },
+      {
+        "id": "mon-7",
+        "lessonNumber": 7,
+        "subject": "Геометрия (П)",
+        "shortName": "Геометрия",
+        "icon": "geometry"
+      },
+      {
+        "id": "mon-8",
+        "lessonNumber": 8,
+        "subject": "Семьеведение",
+        "shortName": "Семьевед.",
+        "icon": "family"
+      },
+      {
+        "id": "mon-9",
+        "lessonNumber": 9,
+        "subject": "Английский язык",
+        "shortName": "Англ. яз",
+        "icon": "english"
+      }
+    ],
+    "tue": [
+      {
+        "id": "tue-1796103573560",
+        "lessonNumber": 1,
+        "subject": "Новый урок",
+        "shortName": "Урок",
+        "icon": "general"
+      },
+      {
+        "id": "tue-1796103573781",
+        "lessonNumber": 2,
+        "subject": "Новый урок",
+        "shortName": "Урок",
+        "icon": "general"
+      },
+      {
+        "id": "tue-3",
+        "lessonNumber": 3,
+        "subject": "Биология (Б)",
+        "shortName": "Биология",
+        "icon": "biology"
+      },
+      {
+        "id": "tue-1796103574013",
+        "lessonNumber": 4,
+        "subject": "Новый урок",
+        "shortName": "Урок",
+        "icon": "general"
+      },
+      {
+        "id": "tue-5",
+        "lessonNumber": 5,
+        "subject": "Информатика",
+        "shortName": "Информ.",
+        "icon": "informatics"
+      },
+      {
+        "id": "tue-6",
+        "lessonNumber": 6,
+        "subject": "Геометрия",
+        "shortName": "Геометрия",
+        "icon": "geometry"
+      },
+      {
+        "id": "tue-7",
+        "lessonNumber": 7,
+        "subject": "Обществознание (Б)",
+        "shortName": "Общество",
+        "icon": "social"
+      },
+      {
+        "id": "tue-8",
+        "lessonNumber": 8,
+        "subject": "Физкультура",
+        "shortName": "Физ-ра",
+        "icon": "pe"
+      },
+      {
+        "id": "tue-1796103574269",
+        "lessonNumber": 9,
+        "subject": "Новый урок",
+        "shortName": "Урок",
+        "icon": "general"
+      },
+      {
+        "id": "tue-1796103574781",
+        "lessonNumber": 10,
+        "subject": "Новый урок",
+        "shortName": "Урок",
+        "icon": "general"
+      }
+    ],
+    "wed": [
+      {
+        "id": "wed-1",
+        "lessonNumber": 1,
+        "subject": "Физика (П)",
+        "shortName": "Физика",
+        "icon": "physics"
+      },
+      {
+        "id": "wed-3",
+        "lessonNumber": 3,
+        "subject": "Химия (Б)",
+        "shortName": "Химия",
+        "icon": "chemistry"
+      },
+      {
+        "id": "wed-4",
+        "lessonNumber": 4,
+        "subject": "Русский язык",
+        "shortName": "Рус. яз",
+        "icon": "russian"
+      },
+      {
+        "id": "wed-5",
+        "lessonNumber": 5,
+        "subject": "ВИС",
+        "shortName": "ВИС",
+        "icon": "probability"
+      },
+      {
+        "id": "wed-6",
+        "lessonNumber": 6,
+        "subject": "Литература",
+        "shortName": "Литер.",
+        "icon": "literature"
+      },
+      {
+        "id": "wed-8",
+        "lessonNumber": 8,
+        "subject": "Алгебра (П)",
+        "shortName": "Алгебра",
+        "icon": "algebra"
+      }
+    ],
+    "thu": [
+      {
+        "id": "thu-3",
+        "lessonNumber": 3,
+        "subject": "АХТ",
+        "shortName": "АХТ",
+        "icon": "art"
+      },
+      {
+        "id": "thu-4",
+        "lessonNumber": 4,
+        "subject": "Физкультура",
+        "shortName": "Физ-ра",
+        "icon": "pe"
+      },
+      {
+        "id": "thu-5",
+        "lessonNumber": 5,
+        "subject": "Литература",
+        "shortName": "Литер.",
+        "icon": "literature"
+      },
+      {
+        "id": "thu-6",
+        "lessonNumber": 6,
+        "subject": "Английский язык",
+        "shortName": "Англ. яз",
+        "icon": "english",
+        "note": "В бланке без номера между 5 и 6"
+      },
+      {
+        "id": "thu-7",
+        "lessonNumber": 7,
+        "subject": "Алгебра (П)",
+        "shortName": "Алгебра",
+        "icon": "algebra"
+      },
+      {
+        "id": "thu-8",
+        "lessonNumber": 8,
+        "subject": "Геометрия (П)",
+        "shortName": "Геометрия",
+        "icon": "geometry"
+      }
+    ],
+    "fri": [
+      {
+        "id": "fri-1",
+        "lessonNumber": 1,
+        "subject": "ОБЗР",
+        "shortName": "ОБЗР",
+        "icon": "safety"
+      },
+      {
+        "id": "fri-3",
+        "lessonNumber": 3,
+        "subject": "Литература",
+        "shortName": "Литер.",
+        "icon": "literature"
+      },
+      {
+        "id": "fri-4",
+        "lessonNumber": 4,
+        "subject": "Физика (П)",
+        "shortName": "Физика",
+        "icon": "physics"
+      },
+      {
+        "id": "fri-6",
+        "lessonNumber": 6,
+        "subject": "Английский язык",
+        "shortName": "Англ. яз",
+        "icon": "english"
+      },
+      {
+        "id": "fri-8",
+        "lessonNumber": 8,
+        "subject": "История (Б)",
+        "shortName": "История",
+        "icon": "history"
+      },
+      {
+        "id": "fri-9",
+        "lessonNumber": 9,
+        "subject": "Алгебра (П)",
+        "shortName": "Алгебра",
+        "icon": "algebra"
+      }
+    ]
+  },
+  "appearance": {
+    "glassOpacity": 0.41,
+    "blurPx": 18,
+    "accentTone": "monochrome",
+    "leftCardStyle": "black-glass",
+    "showProgressBar": true,
+    "showLessonNumber": false,
+    "maxUpcomingCount": 10
+  },
+  "apiBaseUrl": "https://ais-dev-7kkso5dq5rlqqbtsokk6im-781318515276.us-west2.run.app"
+}
