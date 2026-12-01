@@ -2176,7 +2176,7 @@ class MainActivity : AppCompatActivity() {
             setText(initial)
             hint = hintText
             textSize = 13f
-            singleLine = true
+            isSingleLine = true
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#666E7D"))
             background = roundedRect("#0E1013", 8f, "#1AFFFFFF")
