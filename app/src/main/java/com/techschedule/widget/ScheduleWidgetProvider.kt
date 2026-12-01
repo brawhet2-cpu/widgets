@@ -26,7 +26,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         if (intent.action == ACTION_REFRESH ||
             intent.action == Intent.ACTION_BOOT_COMPLETED ||
-            intent.action == Intent.ACTION_TIME_SET
+            intent.action == Intent.ACTION_TIME_CHANGED
         ) {
             refreshAllWidgets(context)
         }
