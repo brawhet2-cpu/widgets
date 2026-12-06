@@ -683,6 +683,10 @@ class MainActivity : AppCompatActivity() {
             numRow.addView(b)
         }
         appearanceBox.addView(numRow)
+                WidgetCustomizerHelper.appendCustomizerControls(this, appearanceBox) {
+            renderAppearanceBox()
+            renderLiveWidgetPreview()
+        }
     }
 
     private fun renderLiveWidgetPreview() {
@@ -782,7 +786,7 @@ class MainActivity : AppCompatActivity() {
             text = hero?.lesson?.shortName ?: "На сегодня всё"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            maxLines = 1
+            maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setTextColor(Color.WHITE)
         }
@@ -993,6 +997,24 @@ class MainActivity : AppCompatActivity() {
         rightScroll.addView(listInner)
         rightCol.addView(rightScroll)
         widgetBox.addView(rightCol)
+                val fontScale = ScheduleRepository.getFontScale(rootJson)
+        val roomTvView = heroTextCol.getChildAt(1) as? TextView
+        WidgetCustomizerHelper.applyPreviewScaleAndTransforms(
+            context = this,
+            fontScale = fontScale,
+            statusTv = statusTv,
+            heroIconWrap = heroIconWrap,
+            heroTitleWrap = heroTextCol,
+            heroTitleTv = heroTitle,
+            heroRoomTv = roomTvView,
+            heroTimeTv = heroTimeTv,
+            cdTv = cdTv,
+            pb = pb,
+            rightHeader = rightHeader,
+            rightTitleTv = rightTitle,
+            dayRightTv = dayRightTv,
+            rightScroll = rightScroll
+        )
         previewWidgetHost.addView(widgetBox)
     }
 
@@ -1412,8 +1434,8 @@ class MainActivity : AppCompatActivity() {
                 val subjEt = styledInput(lesson.subject, "Например: Физика").apply {
                     addTextChangedListener(simpleWatcher { txt ->
                         lesson.subject = txt
-                        if (shortEt.text.toString().isBlank() || lesson.shortName.length <= 14) {
-                            val autoShort = txt.take(14)
+                        if (shortEt.text.toString().isBlank() || lesson.shortName.length <= 26) {
+                            val autoShort = txt.take(26)
                             lesson.shortName = autoShort
                         }
                         lesson.icon = ScheduleRepository.inferIconKey(txt)
