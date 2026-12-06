@@ -1,10 +1,29 @@
 package com.techschedule.widget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
-import java.util.Locale
+import java.util.UUID
+
+data class LessonItem(
+    val id: String = UUID.randomUUID().toString(),
+    var number: Int = 1,
+    var name: String = "",
+    var shortName: String = "",
+    var room: String = "",
+    var teacher: String = "",
+    var icon: String = "default",
+    var customStartTime: String = "",
+    var customEndTime: String = ""
+)
 
 data class BellSlot(
     val number: Int,
@@ -12,589 +31,516 @@ data class BellSlot(
     var end: String
 )
 
-data class LessonItem(
-    val id: String,
-    var lessonNumber: Int,
-    var subject: String,
-    var shortName: String,
-    var room: String,
-    var icon: String,
-    var cancelled: Boolean = false
-)
-
-data class ResolvedLesson(
-    val lesson: LessonItem,
-    val bell: BellSlot,
-    val startMin: Int,
-    val endMin: Int
-)
-
-data class TimelineState(
-    val statusKicker: String,
-    val hero: ResolvedLesson?,
-    val countdownLabel: String,
-    val progressPercent: Int,
-    val rightTitle: String,
-    val rightDayLabel: String,
-    val upcoming: List<ResolvedLesson>
-)
-
-data class ParsedChangeItem(
-    val day: String,
-    val lessonNumber: Int,
-    val action: String,
-    val subject: String,
-    val shortName: String,
-    val icon: String,
-    val room: String
-)
-
 data class WidgetElementTransform(
     var scale: Float = 1.0f,
-    var offsetX: Float = 0.0f,
-    var offsetY: Float = 0.0f
+    var offsetX: Int = 0,
+    var offsetY: Int = 0
+)
+
+data class ActiveLessonState(
+    val statusLabel: String,
+    val title: String,
+    val room: String,
+    val timeRange: String,
+    val countdown: String,
+    val progress: Int,
+    val iconKey: String,
+    val isActive: Boolean
 )
 
 object ScheduleRepository {
 
     private const val PREFS_NAME = "tech_schedule_prefs"
-    private const val KEY_SCHEDULE_JSON = "schedule_json_v1"
+    private const val KEY_JSON = "schedule_json_v1"
+    private const val BG_FILENAME = "widget_custom_bg.png"
+    private const val EXPORT_PREFIX = "TECHSCHEDULE_V1:"
 
-    val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri")
+    val DAYS_ORDER = listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 
-    val DAY_SHORT = mapOf(
-        "mon" to "Пн",
-        "tue" to "Вт",
-        "wed" to "Ср",
-        "thu" to "Чт",
-        "fri" to "Пт"
+    val DAY_NAMES_RU = mapOf(
+        "monday" to "Понедельник",
+        "tuesday" to "Вторник",
+        "wednesday" to "Среда",
+        "thursday" to "Четверг",
+        "friday" to "Пятница",
+        "saturday" to "Суббота",
+        "sunday" to "Воскресенье"
     )
 
-    val DAY_FULL = mapOf(
-        "mon" to "Понедельник",
-        "tue" to "Вторник",
-        "wed" to "Среда",
-        "thu" to "Четверг",
-        "fri" to "Пятница"
+    val DAY_SHORT_RU = mapOf(
+        "monday" to "ПН",
+        "tuesday" to "ВТ",
+        "wednesday" to "СР",
+        "thursday" to "ЧТ",
+        "friday" to "ПТ",
+        "saturday" to "СБ",
+        "sunday" to "ВС"
     )
 
-    val ELEMENT_KEYS = listOf(
-        "status",
-        "heroIcon",
-        "heroTitle",
-        "heroTime",
-        "countdown",
-        "progress",
-        "rightHeader",
-        "rightList"
+    val CUSTOMIZABLE_ELEMENTS = listOf(
+        "status" to "Статус («Идёт урок»)",
+        "hero_icon" to "Иконка текущего урока",
+        "hero_title" to "Название и кабинет",
+        "hero_time" to "Время и таймер",
+        "hero_progress" to "Полоса прогресса",
+        "right_header" to "Заголовок списка и день",
+        "right_list" to "Список пар справа"
     )
-
-    val ELEMENT_LABELS = mapOf(
-        "status" to "Статус (верх слева)",
-        "heroIcon" to "Иконка урока",
-        "heroTitle" to "Название и кабинет",
-        "heroTime" to "Время урока",
-        "countdown" to "Обратный отсчёт",
-        "progress" to "Шкала прогресса",
-        "rightHeader" to "Заголовок справа",
-        "rightList" to "Список уроков"
-    )
-
-    val ICON_OPTIONS = listOf(
-        "math" to "Математика",
-        "physics" to "Физика",
-        "informatics" to "Информатика",
-        "russian" to "Русский язык",
-        "literature" to "Литература",
-        "english" to "Английский",
-        "history" to "История",
-        "social" to "Обществознание",
-        "geography" to "География",
-        "biology" to "Биология",
-        "chemistry" to "Химия",
-        "pe" to "Физкультура",
-        "obzr" to "ОБЗР",
-        "project" to "Проект",
-        "general" to "Общий"
-    )
-
-    fun getApiBaseUrl(context: Context): String {
-        return try {
-            context.assets.open("api_config.json").bufferedReader().use {
-                JSONObject(it.readText()).optString("apiBaseUrl", "").trim().trimEnd('/')
-            }
-        } catch (_: Exception) {
-            ""
-        }
-    }
-
-    fun todayKey(): String {
-        val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
-        return when (dow) {
-            Calendar.TUESDAY -> "tue"
-            Calendar.WEDNESDAY -> "wed"
-            Calendar.THURSDAY -> "thu"
-            Calendar.FRIDAY -> "fri"
-            else -> "mon"
-        }
-    }
-
-    fun nextSchoolDay(dayKey: String): String {
-        val idx = DAY_KEYS.indexOf(dayKey)
-        if (idx == -1) return "mon"
-        return DAY_KEYS[(idx + 1) % DAY_KEYS.size]
-    }
 
     fun loadJson(context: Context): JSONObject {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cached = prefs.getString(KEY_SCHEDULE_JSON, null)
-        if (!cached.isNullOrBlank()) {
+        val saved = prefs.getString(KEY_JSON, null)
+        if (!saved.isNullOrBlank()) {
             try {
-                return JSONObject(cached)
+                return JSONObject(saved)
             } catch (_: Exception) {
             }
         }
-        val raw = context.assets.open("default_schedule.json").bufferedReader().use { it.readText() }
-        val obj = JSONObject(raw)
-        prefs.edit().putString(KEY_SCHEDULE_JSON, obj.toString()).apply()
+        val defaultText = try {
+            context.assets.open("default_schedule.json").bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            """{"weekType":"numerator","appearance":{},"bells":{"regular":[],"saturday":[]},"schedule":{"numerator":{},"denominator":{}}}"""
+        }
+        val obj = JSONObject(defaultText)
+        saveJson(context, obj)
         return obj
     }
 
     fun saveJson(context: Context, json: JSONObject) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_SCHEDULE_JSON, json.toString())
+            .putString(KEY_JSON, json.toString())
             .apply()
     }
 
-    fun resetToDefault(context: Context) {
-        val raw = context.assets.open("default_schedule.json").bufferedReader().use { it.readText() }
-        val obj = JSONObject(raw)
+    fun resetToDefault(context: Context): JSONObject {
+        val defaultText = try {
+            context.assets.open("default_schedule.json").bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            """{"weekType":"numerator","appearance":{},"bells":{"regular":[],"saturday":[]},"schedule":{"numerator":{},"denominator":{}}}"""
+        }
+        val obj = JSONObject(defaultText)
         saveJson(context, obj)
+        return obj
     }
 
-    fun getGlassOpacity(root: JSONObject): Float {
-        val app = root.optJSONObject("appearance") ?: return 0.56f
-        return app.optDouble("glassOpacity", 0.56).toFloat().coerceIn(0.15f, 0.95f)
+    fun exportScheduleCode(context: Context): String {
+        val json = loadJson(context)
+        val copy = JSONObject(json.toString())
+        val app = copy.optJSONObject("appearance")
+        if (app != null) {
+            app.put("bgImagePath", "")
+            app.put("bgType", if (app.optString("bgType") == "image") "glass" else app.optString("bgType", "glass"))
+        }
+        val bytes = copy.toString().toByteArray(Charsets.UTF_8)
+        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        return EXPORT_PREFIX + b64
     }
 
-    fun getMaxUpcomingCount(root: JSONObject): Int {
-        val app = root.optJSONObject("appearance") ?: return 4
-        return app.optInt("maxUpcomingCount", 4).coerceIn(1, 10)
+    fun importScheduleCode(context: Context, rawCode: String): JSONObject? {
+        val cleaned = rawCode.trim()
+        val payload = if (cleaned.startsWith(EXPORT_PREFIX)) {
+            cleaned.removePrefix(EXPORT_PREFIX).trim()
+        } else {
+            cleaned
+        }
+        return try {
+            val decoded = String(Base64.decode(payload, Base64.DEFAULT), Charsets.UTF_8)
+            val parsed = JSONObject(decoded)
+            if (!parsed.has("schedule") && !parsed.has("bells")) return null
+            saveJson(context, parsed)
+            parsed
+        } catch (_: Exception) {
+            try {
+                val parsed = JSONObject(cleaned)
+                if (!parsed.has("schedule") && !parsed.has("bells")) return null
+                saveJson(context, parsed)
+                parsed
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
-    fun showLessonNumbers(root: JSONObject): Boolean {
-        val app = root.optJSONObject("appearance") ?: return false
-        return app.optBoolean("showLessonNumber", false)
+    fun getAppearance(json: JSONObject): JSONObject {
+        if (!json.has("appearance") || json.isNull("appearance")) {
+            json.put("appearance", JSONObject())
+        }
+        return json.getJSONObject("appearance")
     }
 
-    fun getLeftCardStyle(root: JSONObject): String {
-        val app = root.optJSONObject("appearance") ?: return "charcoal"
-        return app.optString("leftCardStyle", "charcoal")
+    fun getFontScale(json: JSONObject): Float {
+        val app = getAppearance(json)
+        return app.optDouble("fontScale", 1.0).toFloat().coerceIn(0.75f, 1.45f)
     }
 
-    fun getFontScale(root: JSONObject): Float {
-        val app = root.optJSONObject("appearance") ?: return 1.0f
-        return app.optDouble("fontScale", 1.0).toFloat().coerceIn(0.75f, 1.50f)
+    fun setFontScale(json: JSONObject, scale: Float) {
+        val app = getAppearance(json)
+        app.put("fontScale", scale.coerceIn(0.75f, 1.45f).toDouble())
     }
 
-    fun getElementTransform(root: JSONObject, key: String): WidgetElementTransform {
-        val app = root.optJSONObject("appearance") ?: return WidgetElementTransform()
-        val transforms = app.optJSONObject("transforms") ?: return WidgetElementTransform()
-        val obj = transforms.optJSONObject(key) ?: return WidgetElementTransform()
+    fun getElementTransform(json: JSONObject, elementKey: String): WidgetElementTransform {
+        val app = getAppearance(json)
+        val transforms = app.optJSONObject("elementTransforms") ?: return WidgetElementTransform()
+        val item = transforms.optJSONObject(elementKey) ?: return WidgetElementTransform()
         return WidgetElementTransform(
-            scale = obj.optDouble("scale", 1.0).toFloat().coerceIn(0.6f, 1.8f),
-            offsetX = obj.optDouble("offsetX", 0.0).toFloat().coerceIn(-60f, 60f),
-            offsetY = obj.optDouble("offsetY", 0.0).toFloat().coerceIn(-60f, 60f)
+            scale = item.optDouble("scale", 1.0).toFloat().coerceIn(0.6f, 1.6f),
+            offsetX = item.optInt("offsetX", 0).coerceIn(-80, 80),
+            offsetY = item.optInt("offsetY", 0).coerceIn(-80, 80)
         )
     }
 
-    fun updateElementTransform(context: Context, key: String, mutator: (WidgetElementTransform) -> Unit) {
-        val root = loadJson(context)
-        val app = root.optJSONObject("appearance") ?: JSONObject().also { root.put("appearance", it) }
-        val transforms = app.optJSONObject("transforms") ?: JSONObject().also { app.put("transforms", it) }
-        val current = getElementTransform(root, key)
-        mutator(current)
-        val itemObj = JSONObject().apply {
-            put("scale", current.scale.toDouble())
-            put("offsetX", current.offsetX.toDouble())
-            put("offsetY", current.offsetY.toDouble())
+    fun setElementTransform(json: JSONObject, elementKey: String, transform: WidgetElementTransform) {
+        val app = getAppearance(json)
+        val transforms = app.optJSONObject("elementTransforms") ?: JSONObject().also {
+            app.put("elementTransforms", it)
         }
-        transforms.put(key, itemObj)
-        saveJson(context, root)
+        val item = JSONObject().apply {
+            put("scale", transform.scale.coerceIn(0.6f, 1.6f).toDouble())
+            put("offsetX", transform.offsetX.coerceIn(-80, 80))
+            put("offsetY", transform.offsetY.coerceIn(-80, 80))
+        }
+        transforms.put(elementKey, item)
     }
 
-    fun resetAllTransforms(context: Context) {
-        val root = loadJson(context)
-        val app = root.optJSONObject("appearance") ?: return
-        app.remove("transforms")
-        saveJson(context, root)
+    fun resetElementTransforms(json: JSONObject) {
+        val app = getAppearance(json)
+        app.put("elementTransforms", JSONObject())
     }
 
-    fun updateAppearance(context: Context, mutator: (JSONObject) -> Unit) {
-        val root = loadJson(context)
-        val app = root.optJSONObject("appearance") ?: JSONObject().also { root.put("appearance", it) }
-        mutator(app)
-        saveJson(context, root)
+    fun getEffectiveWeekType(json: JSONObject): String {
+        val autoWeek = json.optBoolean("autoWeek", false)
+        if (!autoWeek) {
+            return json.optString("weekType", "numerator")
+        }
+        val baseWeek = json.optString("autoWeekBaseType", json.optString("weekType", "numerator"))
+        val baseWeekOfYear = json.optInt("autoWeekBaseNumber", -1)
+        val baseYear = json.optInt("autoWeekBaseYear", -1)
+        if (baseWeekOfYear == -1 || baseYear == -1) {
+            return json.optString("weekType", "numerator")
+        }
+        val cal = Calendar.getInstance().apply {
+            firstDayOfWeek = Calendar.MONDAY
+            minimalDaysInFirstWeek = 4
+        }
+        val curWeek = cal.get(Calendar.WEEK_OF_YEAR)
+        val curYear = cal.get(Calendar.YEAR)
+        val diff = (curYear - baseYear) * 52 + (curWeek - baseWeekOfYear)
+        return if (Math.abs(diff) % 2 == 0) {
+            baseWeek
+        } else {
+            if (baseWeek == "numerator") "denominator" else "numerator"
+        }
     }
 
-    fun getBells(root: JSONObject): List<BellSlot> {
-        val arr = root.optJSONArray("bells") ?: return emptyList()
+    fun setAutoWeekAnchor(json: JSONObject, enabled: Boolean, currentWeekType: String) {
+        json.put("autoWeek", enabled)
+        json.put("weekType", currentWeekType)
+        if (enabled) {
+            val cal = Calendar.getInstance().apply {
+                firstDayOfWeek = Calendar.MONDAY
+                minimalDaysInFirstWeek = 4
+            }
+            json.put("autoWeekBaseType", currentWeekType)
+            json.put("autoWeekBaseNumber", cal.get(Calendar.WEEK_OF_YEAR))
+            json.put("autoWeekBaseYear", cal.get(Calendar.YEAR))
+        }
+    }
+
+    fun saveCustomBackgroundImage(context: Context, uri: Uri): String? {
+        return try {
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val rawBitmap = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
+            if (rawBitmap == null) return null
+
+            val maxDim = 1080
+            val w = rawBitmap.width
+            val h = rawBitmap.height
+            val scale = if (w > maxDim || h > maxDim) {
+                maxDim.toFloat() / maxOf(w, h).toFloat()
+            } else {
+                1f
+            }
+            val scaledBitmap = if (scale < 1f) {
+                Bitmap.createScaledBitmap(
+                    rawBitmap,
+                    (w * scale).toInt().coerceAtLeast(1),
+                    (h * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                rawBitmap
+            }
+
+            val file = File(context.filesDir, BG_FILENAME)
+            FileOutputStream(file).use { out ->
+                scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+            }
+            file.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun loadCustomBackgroundBitmap(context: Context, path: String?, alphaPercent: Int): Bitmap? {
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.exists()) return null
+        return try {
+            val src = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(out)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.alpha = ((alphaPercent.coerceIn(10, 100) / 100f) * 255).toInt()
+            canvas.drawBitmap(src, 0f, 0f, paint)
+            out
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun getTodayDayKey(cal: Calendar = Calendar.getInstance()): String {
+        return when (cal.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.MONDAY -> "monday"
+            Calendar.TUESDAY -> "tuesday"
+            Calendar.WEDNESDAY -> "wednesday"
+            Calendar.THURSDAY -> "thursday"
+            Calendar.FRIDAY -> "friday"
+            Calendar.SATURDAY -> "saturday"
+            else -> "sunday"
+        }
+    }
+
+    fun getBells(json: JSONObject, isSaturday: Boolean): MutableList<BellSlot> {
+        val bellsObj = json.optJSONObject("bells") ?: JSONObject()
+        val key = if (isSaturday) "saturday" else "regular"
+        val arr = bellsObj.optJSONArray(key) ?: JSONArray()
         val list = mutableListOf<BellSlot>()
         for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
+            val item = arr.optJSONObject(i) ?: continue
             list.add(
                 BellSlot(
-                    number = o.optInt("number", i + 1),
-                    start = o.optString("start", "08:10"),
-                    end = o.optString("end", "08:50")
+                    number = item.optInt("number", i + 1),
+                    start = item.optString("start", "08:30"),
+                    end = item.optString("end", "10:00")
                 )
             )
         }
-        return list.sortedBy { it.number }
+        return list
     }
 
-    fun updateBell(context: Context, number: Int, start: String, end: String) {
-        val root = loadJson(context)
-        val arr = root.optJSONArray("bells") ?: return
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            if (o.optInt("number") == number) {
-                o.put("start", start)
-                o.put("end", end)
-                break
-            }
-        }
-        saveJson(context, root)
-    }
-
-    fun getDayLessons(root: JSONObject, dayKey: String, includeCancelled: Boolean = false): List<LessonItem> {
-        val schedule = root.optJSONObject("schedule") ?: return emptyList()
-        val arr = schedule.optJSONArray(dayKey) ?: return emptyList()
-        val list = mutableListOf<LessonItem>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val cancelled = o.optBoolean("cancelled", false)
-            if (!includeCancelled && cancelled) continue
-            list.add(
-                LessonItem(
-                    id = o.optString("id", "$dayKey-$i"),
-                    lessonNumber = o.optInt("lessonNumber", i + 1),
-                    subject = o.optString("subject", "Предмет"),
-                    shortName = o.optString("shortName", o.optString("subject", "Предмет").take(26)),
-                    room = o.optString("room", ""),
-                    icon = o.optString("icon", "general"),
-                    cancelled = cancelled
-                )
-            )
-        }
-        return list.sortedBy { it.lessonNumber }
-    }
-
-    fun upsertLesson(context: Context, dayKey: String, lesson: LessonItem) {
-        val root = loadJson(context)
-        val schedule = root.optJSONObject("schedule") ?: JSONObject().also { root.put("schedule", it) }
-        val arr = schedule.optJSONArray(dayKey) ?: JSONArray().also { schedule.put(dayKey, it) }
-
-        var foundIdx = -1
-        for (i in 0 until arr.length()) {
-            if (arr.getJSONObject(i).optString("id") == lesson.id) {
-                foundIdx = i
-                break
-            }
-        }
-
-        val obj = JSONObject().apply {
-            put("id", lesson.id)
-            put("lessonNumber", lesson.lessonNumber)
-            put("subject", lesson.subject)
-            put("shortName", lesson.shortName.ifBlank { lesson.subject.take(26) })
-            put("room", lesson.room)
-            put("icon", lesson.icon)
-            put("cancelled", lesson.cancelled)
-        }
-
-        if (foundIdx >= 0) {
-            arr.put(foundIdx, obj)
-        } else {
+    fun saveBells(json: JSONObject, isSaturday: Boolean, bells: List<BellSlot>) {
+        val bellsObj = json.optJSONObject("bells") ?: JSONObject().also { json.put("bells", it) }
+        val key = if (isSaturday) "saturday" else "regular"
+        val arr = JSONArray()
+        bells.forEachIndexed { idx, slot ->
+            val obj = JSONObject()
+            obj.put("number", idx + 1)
+            obj.put("start", slot.start)
+            obj.put("end", slot.end)
             arr.put(obj)
         }
-        saveJson(context, root)
+        bellsObj.put(key, arr)
     }
 
-    fun deleteLesson(context: Context, dayKey: String, lessonId: String) {
-        val root = loadJson(context)
-        val schedule = root.optJSONObject("schedule") ?: return
-        val arr = schedule.optJSONArray(dayKey) ?: return
-        val next = JSONArray()
+    fun getLessons(json: JSONObject, weekType: String, dayKey: String): MutableList<LessonItem> {
+        if (dayKey == "sunday") return mutableListOf()
+        val schedObj = json.optJSONObject("schedule") ?: return mutableListOf()
+        val weekObj = schedObj.optJSONObject(weekType) ?: return mutableListOf()
+        val arr = weekObj.optJSONArray(dayKey) ?: return mutableListOf()
+        val list = mutableListOf<LessonItem>()
         for (i in 0 until arr.length()) {
-            val item = arr.getJSONObject(i)
-            if (item.optString("id") != lessonId) {
-                next.put(item)
+            val item = arr.optJSONObject(i) ?: continue
+            val fullName = item.optString("name", "")
+            val rawShort = item.optString("shortName", "")
+            val resolvedShort = when {
+                rawShort.isBlank() -> fullName.take(26)
+                rawShort.length < fullName.length && fullName.startsWith(rawShort) && fullName.length <= 26 -> fullName
+                else -> rawShort
             }
+            list.add(
+                LessonItem(
+                    id = item.optString("id", UUID.randomUUID().toString()),
+                    number = item.optInt("number", i + 1),
+                    name = fullName,
+                    shortName = resolvedShort,
+                    room = item.optString("room", ""),
+                    teacher = item.optString("teacher", ""),
+                    icon = item.optString("icon", guessIconKey(fullName)),
+                    customStartTime = item.optString("customStartTime", ""),
+                    customEndTime = item.optString("customEndTime", "")
+                )
+            )
         }
-        schedule.put(dayKey, next)
-        saveJson(context, root)
+        return list
     }
 
-    fun setLessonCancelled(context: Context, dayKey: String, lessonId: String, cancelled: Boolean) {
-        val root = loadJson(context)
-        val schedule = root.optJSONObject("schedule") ?: return
-        val arr = schedule.optJSONArray(dayKey) ?: return
-        for (i in 0 until arr.length()) {
-            val item = arr.getJSONObject(i)
-            if (item.optString("id") == lessonId) {
-                item.put("cancelled", cancelled)
-                break
-            }
+    fun saveLessons(json: JSONObject, weekType: String, dayKey: String, lessons: List<LessonItem>) {
+        if (dayKey == "sunday") return
+        val schedObj = json.optJSONObject("schedule") ?: JSONObject().also { json.put("schedule", it) }
+        val weekObj = schedObj.optJSONObject(weekType) ?: JSONObject().also { schedObj.put(weekType, it) }
+        val arr = JSONArray()
+        lessons.sortedBy { it.number }.forEach { item ->
+            val obj = JSONObject()
+            obj.put("id", item.id)
+            obj.put("number", item.number)
+            obj.put("name", item.name)
+            obj.put("shortName", item.shortName.ifBlank { item.name.take(26) })
+            obj.put("room", item.room)
+            obj.put("teacher", item.teacher)
+            obj.put("icon", item.icon.ifBlank { guessIconKey(item.name) })
+            obj.put("customStartTime", item.customStartTime)
+            obj.put("customEndTime", item.customEndTime)
+            arr.put(obj)
         }
-        saveJson(context, root)
+        weekObj.put(dayKey, arr)
     }
 
-    fun restoreAllForDay(context: Context, dayKey: String) {
-        val root = loadJson(context)
-        val schedule = root.optJSONObject("schedule") ?: return
-        val arr = schedule.optJSONArray(dayKey) ?: return
-        for (i in 0 until arr.length()) {
-            arr.getJSONObject(i).put("cancelled", false)
+    fun getLessonTimes(lesson: LessonItem, bells: List<BellSlot>): Pair<String, String> {
+        if (lesson.customStartTime.matches(Regex("\\d{1,2}:\\d{2}")) &&
+            lesson.customEndTime.matches(Regex("\\d{1,2}:\\d{2}"))
+        ) {
+            return Pair(lesson.customStartTime, lesson.customEndTime)
         }
-        saveJson(context, root)
+        val slot = bells.find { it.number == lesson.number }
+        return if (slot != null) {
+            Pair(slot.start, slot.end)
+        } else {
+            Pair("08:30", "10:00")
+        }
     }
 
-    fun toMin(hhmm: String): Int {
-        val parts = hhmm.split(":")
-        val h = parts.getOrNull(0)?.toIntOrNull() ?: 0
-        val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    fun timeToMinutes(hhmm: String): Int {
+        val parts = hhmm.trim().split(":")
+        if (parts.size != 2) return 0
+        val h = parts[0].toIntOrNull() ?: 0
+        val m = parts[1].toIntOrNull() ?: 0
         return h * 60 + m
     }
 
-    fun formatDuration(mins: Int): String {
-        val safe = mins.coerceAtLeast(0)
-        val h = safe / 60
-        val m = safe % 60
-        return if (h > 0) "${h} ч ${m} мин" else "${m} мин"
-    }
+    fun computeActiveState(
+        json: JSONObject,
+        dayKey: String,
+        cal: Calendar = Calendar.getInstance()
+    ): ActiveLessonState {
+        val weekType = getEffectiveWeekType(json)
+        val lessons = getLessons(json, weekType, dayKey).sortedBy { it.number }
+        val isSat = dayKey == "saturday"
+        val bells = getBells(json, isSat)
 
-    fun computeTimeline(context: Context, dayKeyOverride: String? = null, nowMinOverride: Int? = null): TimelineState {
-        val root = loadJson(context)
-        val maxUpcoming = getMaxUpcomingCount(root)
-        val bells = getBells(root).associateBy { it.number }
-
-        val cal = Calendar.getInstance()
-        val nowMin = nowMinOverride ?: (cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
-        val dayKey = dayKeyOverride ?: todayKey()
-
-        val activeLessons = getDayLessons(root, dayKey, includeCancelled = false).mapNotNull { l ->
-            val b = bells[l.lessonNumber] ?: return@mapNotNull null
-            ResolvedLesson(l, b, toMin(b.start), toMin(b.end))
-        }.sortedBy { it.startMin }
-
-        val nextDay = nextSchoolDay(dayKey)
-        val nextDayLessons = getDayLessons(root, nextDay, includeCancelled = false).mapNotNull { l ->
-            val b = bells[l.lessonNumber] ?: return@mapNotNull null
-            ResolvedLesson(l, b, toMin(b.start), toMin(b.end))
-        }.sortedBy { it.startMin }
-
-        if (activeLessons.isEmpty()) {
-            return TimelineState(
-                statusKicker = "Нет уроков",
-                hero = null,
-                countdownLabel = "Свободный день",
-                progressPercent = 0,
-                rightTitle = "Завтра",
-                rightDayLabel = DAY_SHORT[nextDay] ?: "Пн",
-                upcoming = nextDayLessons.take(maxUpcoming)
+        if (dayKey == "sunday" || lessons.isEmpty()) {
+            return ActiveLessonState(
+                statusLabel = "ВЫХОДНОЙ",
+                title = "Нет занятий",
+                room = "Отдых",
+                timeRange = "--:--",
+                countdown = "Свободный день",
+                progress = 0,
+                iconKey = "default",
+                isActive = false
             )
         }
 
-        val current = activeLessons.firstOrNull { nowMin in it.startMin until it.endMin }
-        if (current != null) {
-            val total = (current.endMin - current.startMin).coerceAtLeast(1)
-            val elapsed = (nowMin - current.startMin).coerceIn(0, total)
-            val pct = ((elapsed * 100f) / total).toInt().coerceIn(0, 100)
-            val left = current.endMin - nowMin
-            val rest = activeLessons.filter { it.startMin > current.startMin }
-            val showTomorrow = rest.isEmpty()
-            return TimelineState(
-                statusKicker = "Идёт ${current.lesson.lessonNumber} урок",
-                hero = current,
-                countdownLabel = "Осталось ${formatDuration(left)}",
-                progressPercent = pct,
-                rightTitle = if (showTomorrow) "Завтра" else "Далее сегодня",
-                rightDayLabel = if (showTomorrow) (DAY_SHORT[nextDay] ?: "Пн") else (DAY_SHORT[dayKey] ?: ""),
-                upcoming = if (showTomorrow) nextDayLessons.take(maxUpcoming) else rest.take(maxUpcoming)
-            )
-        }
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val nowSec = cal.get(Calendar.SECOND)
 
-        val nextToday = activeLessons.firstOrNull { it.startMin > nowMin }
-        if (nextToday != null) {
-            val prevToday = activeLessons.lastOrNull { it.endMin <= nowMin }
-            val waitMins = nextToday.startMin - nowMin
-            val pct = if (prevToday != null) {
-                val span = (nextToday.startMin - prevToday.endMin).coerceAtLeast(1)
-                (((nowMin - prevToday.endMin) * 100f) / span).toInt().coerceIn(0, 100)
-            } else {
-                0
+        for (i in lessons.indices) {
+            val lesson = lessons[i]
+            val (startStr, endStr) = getLessonTimes(lesson, bells)
+            val startMin = timeToMinutes(startStr)
+            val endMin = timeToMinutes(endStr)
+
+            if (nowMin in startMin until endMin) {
+                val totalSec = ((endMin - startMin) * 60).coerceAtLeast(1)
+                val elapsedSec = ((nowMin - startMin) * 60 + nowSec).coerceIn(0, totalSec)
+                val remMin = (endMin - nowMin).coerceAtLeast(1)
+                val pct = ((elapsedSec.toFloat() / totalSec.toFloat()) * 100f).toInt().coerceIn(0, 100)
+                val displayTitle = lesson.shortName.ifBlank { lesson.name }
+                return ActiveLessonState(
+                    statusLabel = "ИДЁТ ${lesson.number} ПАРА",
+                    title = displayTitle,
+                    room = if (lesson.room.isNotBlank()) "Каб. ${lesson.room}" else "Аудитория не указана",
+                    timeRange = "$startStr – $endStr",
+                    countdown = "Осталось $remMin мин",
+                    progress = pct,
+                    iconKey = lesson.icon,
+                    isActive = true
+                )
             }
-            val restAfterNext = activeLessons.filter { it.startMin > nextToday.startMin }
-            return TimelineState(
-                statusKicker = if (prevToday != null) "Перемена" else "Следующий",
-                hero = nextToday,
-                countdownLabel = "Через ${formatDuration(waitMins)}",
-                progressPercent = pct,
-                rightTitle = "Далее сегодня",
-                rightDayLabel = DAY_SHORT[dayKey] ?: "",
-                upcoming = restAfterNext.take(maxUpcoming)
-            )
+
+            if (nowMin < startMin) {
+                val diffMin = startMin - nowMin
+                val displayTitle = lesson.shortName.ifBlank { lesson.name }
+                val label = if (i == 0) "СКОРО 1 ПАРА" else "ПЕРЕМЕНА • ДАЛЕЕ ${lesson.number} ПАРА"
+                val waitText = if (diffMin >= 60) {
+                    val h = diffMin / 60
+                    val m = diffMin % 60
+                    "Через ${h}ч ${m}м"
+                } else {
+                    "Через $diffMin мин"
+                }
+                return ActiveLessonState(
+                    statusLabel = label,
+                    title = displayTitle,
+                    room = if (lesson.room.isNotBlank()) "Каб. ${lesson.room}" else "Аудитория не указана",
+                    timeRange = "$startStr – $endStr",
+                    countdown = waitText,
+                    progress = 0,
+                    iconKey = lesson.icon,
+                    isActive = false
+                )
+            }
         }
 
-        return TimelineState(
-            statusKicker = "Уроки закончились",
-            hero = null,
-            countdownLabel = "На сегодня всё",
-            progressPercent = 100,
-            rightTitle = "Завтра",
-            rightDayLabel = DAY_SHORT[nextDay] ?: "Пн",
-            upcoming = nextDayLessons.take(maxUpcoming)
+        return ActiveLessonState(
+            statusLabel = "ПАРЫ ЗАВЕРШЕНЫ",
+            title = "Занятия окончены",
+            room = "Можно отдыхать",
+            timeRange = "До завтра",
+            countdown = "Все пары прошли",
+            progress = 100,
+            iconKey = "default",
+            isActive = false
         )
     }
 
-    fun inferIconKey(subject: String): String {
-        val s = subject.lowercase(Locale.getDefault())
-        return when {
-            s.contains("алгебр") || s.contains("геометр") || s.contains("матем") || s.contains("вероятн") -> "math"
-            s.contains("физик") -> "physics"
-            s.contains("информ") || s.contains("програм") || s.contains("икт") -> "informatics"
-            s.contains("русск") -> "russian"
-            s.contains("литер") -> "literature"
-            s.contains("англ") || s.contains("иностр") -> "english"
-            s.contains("истор") -> "history"
-            s.contains("обществ") || s.contains("право") || s.contains("эконом") -> "social"
-            s.contains("географ") -> "geography"
-            s.contains("биолог") -> "biology"
-            s.contains("хими") -> "chemistry"
-            s.contains("физкульт") || s.contains("физическ") || s.contains("фк") -> "pe"
-            s.contains("обж") || s.contains("обзр") || s.contains("безопас") -> "obzr"
-            s.contains("проект") -> "project"
-            else -> "general"
-        }
-    }
-
-    fun iconResFor(key: String): Int {
-        return when (key) {
-            "math" -> R.drawable.ic_subj_math
-            "physics" -> R.drawable.ic_subj_physics
-            "informatics" -> R.drawable.ic_subj_informatics
-            "russian" -> R.drawable.ic_subj_russian
-            "literature" -> R.drawable.ic_subj_literature
-            "english" -> R.drawable.ic_subj_english
-            "history" -> R.drawable.ic_subj_history
-            "social" -> R.drawable.ic_subj_social
-            "geography" -> R.drawable.ic_subj_geography
-            "biology" -> R.drawable.ic_subj_biology
-            "chemistry" -> R.drawable.ic_subj_chemistry
-            "pe" -> R.drawable.ic_subj_pe
-            "obzr" -> R.drawable.ic_subj_obzr
-            "project" -> R.drawable.ic_subj_project
+    fun resolveIconRes(iconKey: String): Int {
+        return when (iconKey.lowercase()) {
+            "code", "info", "informatics", "it", "prog" -> R.drawable.ic_subj_code
+            "math", "algebra", "geom" -> R.drawable.ic_subj_math
+            "physics", "phys" -> R.drawable.ic_subj_physics
+            "chem", "chemistry" -> R.drawable.ic_subj_chem
+            "bio", "biology" -> R.drawable.ic_subj_bio
+            "history", "hist", "soc" -> R.drawable.ic_subj_history
+            "globe", "geo", "eng", "lang" -> R.drawable.ic_subj_globe
+            "book", "lit", "rus", "russian" -> R.drawable.ic_subj_book
+            "art", "draw", "design" -> R.drawable.ic_subj_art
+            "sport", "pe", "fizra" -> R.drawable.ic_subj_sport
+            "shield", "obzh", "bzhd" -> R.drawable.ic_subj_shield
             else -> R.drawable.ic_subj_default
         }
     }
 
-    fun parseTextToChanges(dayKey: String, mode: String, rawText: String): List<ParsedChangeItem> {
-        val tokens = rawText
-            .split("
-", ",", ";")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-        val result = mutableListOf<ParsedChangeItem>()
-        tokens.forEachIndexed { idx, token ->
-            val lower = token.lowercase(Locale.getDefault())
-            val isCancel = lower.contains("снят") || lower.contains("отмен") || lower.contains("нет урока")
-            val numMatch = Regex("^(\d{1,2})\s*[).:-]?\s*(.+)$").find(token)
-            val lessonNum = numMatch?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(1, 10) ?: (idx + 1).coerceIn(1, 10)
-            var body = numMatch?.groupValues?.get(2)?.trim() ?: token
-
-            var room = ""
-            val roomMatch = Regex("(?:каб\.?|ауд\.?)\s*([0-9а-яА-Яa-zA-Z-]+)", RegexOption.IGNORE_CASE).find(body)
-            if (roomMatch != null) {
-                room = roomMatch.groupValues[1]
-                body = body.replace(roomMatch.value, "").trim().trimEnd(',', '.', '-')
-            }
-
-            val cleanSubj = body.ifBlank { "Предмет" }
-            result.add(
-                ParsedChangeItem(
-                    day = dayKey,
-                    lessonNumber = lessonNum,
-                    action = if (isCancel) "cancel" else "set",
-                    subject = cleanSubj,
-                    shortName = cleanSubj.take(26),
-                    icon = inferIconKey(cleanSubj),
-                    room = room
-                )
-            )
+    fun guessIconKey(subjectName: String): String {
+        val s = subjectName.lowercase()
+        return when {
+            s.contains("информ") || s.contains("програм") || s.contains("алгоритм") ||
+                s.contains("баз") || s.contains("сет") || s.contains("веб") ||
+                s.contains("web") || s.contains("код") || s.contains("оаип") ||
+                s.contains("мдк") || s.contains("ис") || s.contains("по") -> "code"
+            s.contains("матем") || s.contains("алгебр") || s.contains("геометр") ||
+                s.contains("дискрет") || s.contains("статист") || s.contains("высш") -> "math"
+            s.contains("физик") || s.contains("электро") || s.contains("механ") -> "physics"
+            s.contains("хим") -> "chem"
+            s.contains("биолог") || s.contains("эколог") -> "bio"
+            s.contains("истор") || s.contains("обществ") || s.contains("прав") || s.contains("философ") -> "history"
+            s.contains("англ") || s.contains("иностр") || s.contains("немец") || s.contains("географ") -> "globe"
+            s.contains("русск") || s.contains("литер") || s.contains("язык") || s.contains("культур") -> "book"
+            s.contains("рисун") || s.contains("дизайн") || s.contains("график") || s.contains("черч") -> "art"
+            s.contains("физ") || s.contains("спорт") -> "sport"
+            s.contains("обж") || s.contains("бжд") || s.contains("безопас") -> "shield"
+            else -> "default"
         }
-        return result
-    }
-
-    fun applyParsedChanges(context: Context, targetDay: String, mode: String, items: List<ParsedChangeItem>) {
-        if (items.isEmpty()) return
-        val root = loadJson(context)
-        val schedule = root.optJSONObject("schedule") ?: JSONObject().also { root.put("schedule", it) }
-
-        if (mode == "list") {
-            val nextArr = JSONArray()
-            items.forEachIndexed { idx, item ->
-                val num = if (item.lessonNumber in 1..10) item.lessonNumber else (idx + 1)
-                val obj = JSONObject().apply {
-                    put("id", "$targetDay-${System.currentTimeMillis()}-$idx")
-                    put("lessonNumber", num)
-                    put("subject", item.subject)
-                    put("shortName", item.shortName.ifBlank { item.subject.take(26) })
-                    put("room", item.room)
-                    put("icon", item.icon.ifBlank { inferIconKey(item.subject) })
-                    put("cancelled", item.action == "cancel")
-                }
-                nextArr.put(obj)
-            }
-            schedule.put(targetDay, nextArr)
-            saveJson(context, root)
-            return
-        }
-
-        items.forEachIndexed { idx, change ->
-            val dKey = if (DAY_KEYS.contains(change.day)) change.day else targetDay
-            val arr = schedule.optJSONArray(dKey) ?: JSONArray().also { schedule.put(dKey, it) }
-            var matchedIndex = -1
-            for (i in 0 until arr.length()) {
-                if (arr.getJSONObject(i).optInt("lessonNumber") == change.lessonNumber) {
-                    matchedIndex = i
-                    break
-                }
-            }
-            if (change.action == "cancel") {
-                if (matchedIndex >= 0) {
-                    arr.getJSONObject(matchedIndex).put("cancelled", true)
-                }
-            } else {
-                val existingId = if (matchedIndex >= 0) arr.getJSONObject(matchedIndex).optString("id") else "$dKey-${System.currentTimeMillis()}-$idx"
-                val obj = JSONObject().apply {
-                    put("id", existingId)
-                    put("lessonNumber", change.lessonNumber)
-                    put("subject", change.subject)
-                    put("shortName", change.shortName.ifBlank { change.subject.take(26) })
-                    put("room", change.room)
-                    put("icon", change.icon.ifBlank { inferIconKey(change.subject) })
-                    put("cancelled", false)
-                }
-                if (matchedIndex >= 0) {
-                    arr.put(matchedIndex, obj)
-                } else {
-                    arr.put(obj)
-                }
-            }
-        }
-        saveJson(context, root)
     }
 }
