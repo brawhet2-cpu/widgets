@@ -12,7 +12,10 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class ScheduleWidgetProvider : AppWidgetProvider() {
@@ -107,6 +110,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val leftStyle = ScheduleRepository.getLeftCardStyle(root)
             val showNum = ScheduleRepository.showLessonNumbers(root)
             val fontScale = ScheduleRepository.getFontScale(root)
+            val today = ScheduleRepository.todayKey()
 
             views.setViewVisibility(R.id.widget_bg_image, View.GONE)
             views.setInt(R.id.widget_root, "setBackgroundResource", resolveBgDrawable(opacity))
@@ -119,11 +123,16 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_left_panel, "setBackgroundResource", leftBgRes)
 
             val timeline = ScheduleRepository.computeTimeline(context)
-
-            views.setTextViewText(R.id.widget_status_badge, timeline.statusKicker)
-            views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, 9f * fontScale)
-
             val hero = timeline.hero
+
+            val topKicker = if (hero != null) {
+                timeline.statusKicker
+            } else {
+                ScheduleRepository.DAY_FULL[today] ?: timeline.statusKicker
+            }
+            views.setTextViewText(R.id.widget_status_badge, topKicker)
+            views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+
             if (hero != null) {
                 val baseTitle = hero.lesson.shortName.ifBlank { hero.lesson.subject }
                 val titleStr = if (showNum) "${hero.lesson.lessonNumber}. $baseTitle" else baseTitle
@@ -133,24 +142,22 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_hero_room, roomStr)
                 views.setViewVisibility(R.id.widget_hero_room, if (roomStr.isNotEmpty()) View.VISIBLE else View.GONE)
                 views.setTextViewText(R.id.widget_hero_time, "${hero.bell.start} – ${hero.bell.end}")
+                views.setTextViewText(R.id.widget_hero_countdown, timeline.countdownLabel)
             } else {
+                val nowTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 views.setImageViewResource(R.id.widget_hero_icon, R.drawable.ic_subj_default)
                 views.setTextViewText(R.id.widget_hero_title, timeline.emptyHeroTitle)
-                views.setTextViewText(R.id.widget_hero_room, "")
-                views.setViewVisibility(R.id.widget_hero_room, View.GONE)
-                views.setTextViewText(R.id.widget_hero_time, "")
+                views.setTextViewText(R.id.widget_hero_room, timeline.countdownLabel)
+                views.setViewVisibility(R.id.widget_hero_room, View.VISIBLE)
+                views.setTextViewText(R.id.widget_hero_time, nowTimeStr)
+                views.setTextViewText(R.id.widget_hero_countdown, "Отдых до завтра")
             }
 
-            views.setTextViewTextSize(R.id.widget_hero_title, TypedValue.COMPLEX_UNIT_SP, 14f * fontScale)
+            views.setTextViewTextSize(R.id.widget_hero_title, TypedValue.COMPLEX_UNIT_SP, 14.5f * fontScale)
             views.setTextViewTextSize(R.id.widget_hero_room, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
-            views.setTextViewTextSize(R.id.widget_hero_time, TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
-
-            views.setTextViewText(R.id.widget_hero_countdown, timeline.countdownLabel)
-            views.setTextViewTextSize(R.id.widget_hero_countdown, TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
-            views.setViewVisibility(
-                R.id.widget_hero_countdown,
-                if (timeline.countdownLabel.isNotEmpty()) View.VISIBLE else View.GONE
-            )
+            views.setTextViewTextSize(R.id.widget_hero_time, TypedValue.COMPLEX_UNIT_SP, 13f * fontScale)
+            views.setTextViewTextSize(R.id.widget_hero_countdown, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+            views.setViewVisibility(R.id.widget_hero_countdown, View.VISIBLE)
 
             views.setProgressBar(R.id.widget_hero_progress, 100, timeline.progressPercent, false)
             views.setViewVisibility(
@@ -159,10 +166,10 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             )
 
             views.setTextViewText(R.id.widget_right_header, timeline.rightTitle)
-            views.setTextViewTextSize(R.id.widget_right_header, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontScale)
+            views.setTextViewTextSize(R.id.widget_right_header, TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
 
             views.setTextViewText(R.id.widget_day_label, timeline.rightDayLabel)
-            views.setTextViewTextSize(R.id.widget_day_label, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+            views.setTextViewTextSize(R.id.widget_day_label, TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
 
             applyTransform(context, views, R.id.widget_status_badge, ScheduleRepository.getElementTransform(root, "status"))
             applyTransform(context, views, R.id.hero_icon_wrap, ScheduleRepository.getElementTransform(root, "hero_icon"))
