@@ -77,34 +77,40 @@ object ScheduleRepository {
     )
 
     val CUSTOMIZABLE_ELEMENTS = listOf(
-        "status" to "Статус («Урок» / «Перемена»)",
-        "hero_icon" to "Иконка текущего урока",
+        "status" to "Статус / День",
+        "hero_icon" to "Иконка урока",
         "hero_title" to "Название и кабинет",
-        "hero_time" to "Время и таймер",
+        "hero_time" to "Время и отсчёт",
         "hero_progress" to "Полоса прогресса",
-        "right_header" to "Заголовок списка («Далее»)",
-        "right_list" to "Список уроков справа"
+        "right_header" to "Заголовок списка",
+        "right_list" to "Список уроков"
     )
 
     val ICON_OPTIONS = listOf(
-        "physics" to "Физика",
-        "algebra" to "Алгебра",
-        "geometry" to "Геометрия",
-        "probability" to "ВИС",
-        "informatics" to "Информатика",
-        "russian" to "Русский язык",
-        "literature" to "Литература",
-        "english" to "Английский",
-        "history" to "История",
-        "social" to "Общество",
-        "geography" to "География",
-        "biology" to "Биология",
-        "chemistry" to "Химия",
-        "pe" to "Физкультура",
-        "safety" to "ОБЗР",
-        "family" to "Семьеведение",
-        "art" to "АХТ / Искусство",
-        "general" to "Другой"
+        "calculator" to "Калькулятор",
+        "tower" to "Башня",
+        "perolist" to "Перо и лист",
+        "microscope" to "Микроскоп",
+        "procent" to "Процент",
+        "globus" to "Глобус",
+        "lineika" to "Линейка",
+        "noutbook" to "Ноутбук",
+        "threebook" to "Стопка книг",
+        "aptechka" to "Аптечка",
+        "diplomat" to "Дипломат",
+        "azbook" to "Азбука",
+        "nuclear" to "Атом / АЭС",
+        "football" to "Мяч",
+        "probirka" to "Пробирка",
+        "physics" to "Молния / Физика",
+        "algebra" to "Формулы / Математика",
+        "informatics" to "Код",
+        "russian" to "Книга",
+        "history" to "Часы / История",
+        "pe" to "Спорт",
+        "safety" to "Щит",
+        "art" to "Палитра",
+        "general" to "Стандартная"
     )
 
     fun loadJson(context: Context): JSONObject {
@@ -164,32 +170,34 @@ object ScheduleRepository {
         getAppearance(root).put("fontScale", scale.coerceIn(0.75f, 1.45f).toDouble())
     }
 
-    fun getElementTransform(root: JSONObject, elementKey: String): WidgetElementTransform {
+    fun getElementTransform(root: JSONObject, key: String): WidgetElementTransform {
         val app = getAppearance(root)
         val transforms = app.optJSONObject("elementTransforms") ?: return WidgetElementTransform()
-        val item = transforms.optJSONObject(elementKey) ?: return WidgetElementTransform()
+        val item = transforms.optJSONObject(key) ?: return WidgetElementTransform()
         return WidgetElementTransform(
-            scale = item.optDouble("scale", 1.0).toFloat().coerceIn(0.6f, 1.6f),
+            scale = item.optDouble("scale", 1.0).toFloat().coerceIn(0.60f, 1.60f),
             offsetX = item.optInt("offsetX", 0).coerceIn(-80, 80),
             offsetY = item.optInt("offsetY", 0).coerceIn(-80, 80)
         )
     }
 
-    fun setElementTransform(root: JSONObject, elementKey: String, transform: WidgetElementTransform) {
+    fun setElementTransform(root: JSONObject, key: String, t: WidgetElementTransform) {
         val app = getAppearance(root)
-        val transforms = app.optJSONObject("elementTransforms") ?: JSONObject().also {
-            app.put("elementTransforms", it)
+        var transforms = app.optJSONObject("elementTransforms")
+        if (transforms == null) {
+            transforms = JSONObject()
+            app.put("elementTransforms", transforms)
         }
         val item = JSONObject().apply {
-            put("scale", transform.scale.coerceIn(0.6f, 1.6f).toDouble())
-            put("offsetX", transform.offsetX.coerceIn(-80, 80))
-            put("offsetY", transform.offsetY.coerceIn(-80, 80))
+            put("scale", t.scale.coerceIn(0.60f, 1.60f).toDouble())
+            put("offsetX", t.offsetX.coerceIn(-80, 80))
+            put("offsetY", t.offsetY.coerceIn(-80, 80))
         }
-        transforms.put(elementKey, item)
+        transforms.put(key, item)
     }
 
     fun resetElementTransforms(root: JSONObject) {
-        getAppearance(root).put("elementTransforms", JSONObject())
+        getAppearance(root).remove("elementTransforms")
     }
 
     fun updateAppearance(context: Context, updater: (JSONObject) -> Unit) {
@@ -233,11 +241,7 @@ object ScheduleRepository {
             if (!includeCancelled && cancelled) continue
             val subj = o.getString("subject")
             val rawShort = o.optString("shortName", subj)
-            val resolvedShort = when {
-                rawShort.isBlank() -> subj.take(26)
-                rawShort.length < subj.length && subj.startsWith(rawShort) && subj.length <= 26 -> subj
-                else -> rawShort
-            }
+            val resolvedShort = if (rawShort.length < subj.length && subj.length <= 26) subj else rawShort
             out.add(
                 LessonItem(
                     id = o.optString("id", "$dayKey-$i"),
@@ -472,23 +476,23 @@ object ScheduleRepository {
     fun inferIconKey(name: String): String {
         val s = name.lowercase()
         return when {
-            s.contains("физ-ра") || s.contains("физкульт") -> "pe"
-            s.contains("физ") -> "physics"
-            s.contains("алг") -> "algebra"
-            s.contains("геом") -> "geometry"
-            s.contains("вис") || s.contains("вероят") -> "probability"
-            s.contains("инф") -> "informatics"
-            s.contains("рус") -> "russian"
-            s.contains("лит") -> "literature"
-            s.contains("анг") -> "english"
+            s.contains("физ-ра") || s.contains("физкульт") -> "football"
+            s.contains("физ") -> "nuclear"
+            s.contains("алг") -> "calculator"
+            s.contains("геом") -> "lineika"
+            s.contains("вис") || s.contains("вероят") -> "procent"
+            s.contains("инф") -> "noutbook"
+            s.contains("рус") -> "azbook"
+            s.contains("лит") -> "threebook"
+            s.contains("анг") -> "tower"
             s.contains("ист") -> "history"
-            s.contains("общ") -> "social"
-            s.contains("геогр") -> "geography"
-            s.contains("био") -> "biology"
-            s.contains("хим") -> "chemistry"
-            s.contains("обзр") || s.contains("обж") -> "safety"
-            s.contains("семь") -> "family"
-            s.contains("ахт") || s.contains("мхк") || s.contains("изо") -> "art"
+            s.contains("общ") -> "diplomat"
+            s.contains("геогр") -> "globus"
+            s.contains("био") -> "microscope"
+            s.contains("хим") -> "probirka"
+            s.contains("обзр") || s.contains("обж") -> "aptechka"
+            s.contains("семь") -> "history"
+            s.contains("ахт") || s.contains("мхк") || s.contains("изо") -> "perolist"
             else -> "general"
         }
     }
@@ -590,6 +594,21 @@ object ScheduleRepository {
 
     fun iconResFor(iconKey: String): Int {
         return when (iconKey) {
+            "calculator" -> R.drawable.calculator
+            "tower" -> R.drawable.tower
+            "perolist" -> R.drawable.perolist
+            "microscope" -> R.drawable.microscope
+            "procent" -> R.drawable.procent
+            "globus" -> R.drawable.globus
+            "lineika" -> R.drawable.lineika
+            "noutbook" -> R.drawable.noutbook
+            "threebook" -> R.drawable.threebook
+            "aptechka" -> R.drawable.aptechka
+            "diplomat" -> R.drawable.diplomat
+            "azbook" -> R.drawable.azbook
+            "nuclear" -> R.drawable.nuclear
+            "football" -> R.drawable.football
+            "probirka" -> R.drawable.probirka
             "physics" -> R.drawable.ic_subj_physics
             "algebra", "geometry", "probability" -> R.drawable.ic_subj_math
             "informatics" -> R.drawable.ic_subj_code
