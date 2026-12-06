@@ -3,203 +3,200 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:clipToOutline="true"
-    android:background="@drawable/widget_glass_bg">
+    android:background="@drawable/widget_bg_85"
+    android:clipToPadding="false">
 
     <ImageView
-        android:id="@+id/iv_widget_bg"
+        android:id="@+id/widget_bg_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_glass_bg" />
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:padding="10dp">
 
-        <!-- LEFT COLUMN: Current / Next Lesson Hero -->
+        <!-- Left hero card -->
         <LinearLayout
-            android:id="@+id/left_panel"
+            android:id="@+id/widget_left_panel"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="0.92"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1.12"
+            android:background="@drawable/widget_left_panel_bg"
             android:orientation="vertical"
-            android:paddingStart="4dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp">
+            android:padding="10dp">
 
             <TextView
-                android:id="@+id/tv_status"
-                android:layout_width="match_parent"
-                android:layout_height="20dp"
+                android:id="@+id/widget_status_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:gravity="center_vertical"
                 android:maxLines="1"
-                android:text="Идёт 4 урок"
-                android:textColor="#B4B8C0"
-                android:textSize="11.5sp" />
+                android:text="Урок 1"
+                android:textColor="#60A5FA"
+                android:textSize="9sp"
+                android:textStyle="bold" />
 
-            <!-- Middle Hero Group centered vertically between header and footer -->
             <LinearLayout
-                android:id="@+id/hero_center_box"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
+                android:layout_marginTop="4dp"
                 android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <FrameLayout
                     android:id="@+id/hero_icon_wrap"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/widget_small_icon_bg"
-                    android:padding="7dp">
+                    android:padding="6dp">
 
                     <ImageView
-                        android:id="@+id/iv_hero_icon"
+                        android:id="@+id/widget_hero_icon"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:src="@drawable/ic_subj_physics" />
+                        android:src="@drawable/ic_subj_default" />
                 </FrameLayout>
 
                 <LinearLayout
                     android:id="@+id/hero_title_wrap"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tv_hero_title"
+                        android:id="@+id/widget_hero_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:text="Физика"
+                        android:text="Алгебра"
                         android:textColor="#FFFFFF"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/tv_hero_room"
+                        android:id="@+id/widget_hero_room"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="каб. 304"
-                        android:textColor="#A2A6AE"
+                        android:text="Каб. 204"
+                        android:textColor="#B8C7E0"
                         android:textSize="10.5sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Fixed bottom anchor -->
-            <TextView
-                android:id="@+id/tv_hero_time"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:maxLines="1"
-                android:text="10:50–11:30"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_countdown"
-                android:layout_width="match_parent"
-                android:layout_height="16dp"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:maxLines="1"
-                android:text="Осталось 25 мин"
-                android:textColor="#B4B8C0"
-                android:textSize="11sp" />
-
-            <ProgressBar
-                android:id="@+id/pb_lesson"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="5dp"
-                android:layout_marginTop="5dp"
-                android:max="100"
-                android:progress="45"
-                android:progressDrawable="@drawable/widget_progress_drawable" />
-        </LinearLayout>
-
-        <!-- SUBTLE VERTICAL DIVIDER -->
-        <View
-            android:layout_width="1dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="2dp"
-            android:background="#1AFFFFFF" />
-
-        <!-- RIGHT COLUMN: Scrollable Remaining Schedule -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1.18"
-            android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
-
-            <LinearLayout
-                android:id="@+id/right_header_wrap"
-                android:layout_width="match_parent"
-                android:layout_height="22dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tv_right_title"
+                    android:id="@+id/widget_hero_time"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Далее сегодня"
+                    android:text="08:10 – 08:50"
                     android:textColor="#FFFFFF"
-                    android:textSize="12.5sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tv_right_day"
+                    android:id="@+id/widget_hero_countdown"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Чт"
-                    android:textColor="#C6CAD2"
-                    android:textSize="12sp"
+                    android:text="До звонка 15 мин"
+                    android:textColor="#60A5FA"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <ListView
-                android:id="@+id/lv_upcoming"
+            <ProgressBar
+                android:id="@+id/widget_hero_progress"
+                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="2dp"
-                android:layout_weight="1"
-                android:divider="#16FFFFFF"
-                android:dividerHeight="1dp"
-                android:scrollbars="none" />
+                android:layout_height="4dp"
+                android:layout_marginTop="5dp"
+                android:max="100"
+                android:progress="40"
+                android:progressDrawable="@drawable/widget_progress_drawable" />
+        </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_empty_upcoming"
+        <!-- Right upcoming list -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/right_header_wrap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_right_header"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Далее"
+                    android:textColor="#B8C7E0"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_day_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Пн"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1"
-                android:gravity="center_vertical"
-                android:text="Больше уроков нет"
-                android:textColor="#A8ACB4"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                android:layout_weight="1">
+
+                <ListView
+                    android:id="@+id/widget_lessons_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:divider="@android:color/transparent"
+                    android:dividerHeight="4dp"
+                    android:scrollbars="none" />
+
+                <TextView
+                    android:id="@+id/widget_empty_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="Нет пар"
+                    android:textColor="#94A3B8"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
