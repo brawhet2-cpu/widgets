@@ -249,7 +249,7 @@ object WidgetCustomizerHelper {
         container.addView(scaleSeek)
 
         val posInfoTv = TextView(context).apply {
-            text = "Сдвиг позиции: X = ${currentTransform.offsetX} dp, Y = ${currentTransform.offsetY} dp"
+            text = "Сдвиг позиции (шаг 1 dp): X = ${currentTransform.offsetX} dp, Y = ${currentTransform.offsetY} dp"
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(
@@ -301,11 +301,11 @@ object WidgetCustomizerHelper {
             }
         }
 
-        dpadRow.addView(makeDirBtn("←") { updateOffset(-2, 0) })
-        dpadRow.addView(makeDirBtn("↑") { updateOffset(0, -2) })
+        dpadRow.addView(makeDirBtn("←") { updateOffset(-1, 0) })
+        dpadRow.addView(makeDirBtn("↑") { updateOffset(0, -1) })
         dpadRow.addView(makeDirBtn("Центр") { updateOffset(0, 0, resetPos = true) })
-        dpadRow.addView(makeDirBtn("↓") { updateOffset(0, 2) })
-        dpadRow.addView(makeDirBtn("→") { updateOffset(2, 0) })
+        dpadRow.addView(makeDirBtn("↓") { updateOffset(0, 1) })
+        dpadRow.addView(makeDirBtn("→") { updateOffset(1, 0) })
         container.addView(dpadRow)
     }
 
@@ -328,13 +328,13 @@ object WidgetCustomizerHelper {
         val root = ScheduleRepository.loadJson(context)
         val density = context.resources.displayMetrics.density
 
-        statusTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f * fontScale)
-        heroTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * fontScale)
+        statusTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+        heroTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f * fontScale)
         heroRoomTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
-        heroTimeTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
-        cdTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
-        rightTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f * fontScale)
-        dayRightTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+        heroTimeTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * fontScale)
+        cdTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+        rightTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
+        dayRightTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
 
         fun applyViewTransform(v: View?, key: String) {
             if (v == null) return
