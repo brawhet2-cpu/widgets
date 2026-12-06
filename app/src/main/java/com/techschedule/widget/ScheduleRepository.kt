@@ -31,7 +31,8 @@ data class TimelineResult(
     val progressPercent: Int,
     val rightTitle: String,
     val rightDayLabel: String,
-    val upcoming: List<ResolvedLesson>
+    val upcoming: List<ResolvedLesson>,
+    val emptyHeroTitle: String = "На сегодня всё"
 )
 
 data class ParsedChangeItem(
@@ -49,8 +50,25 @@ object ScheduleRepository {
     private const val KEY_JSON = "schedule_json_v1"
 
     val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri")
-    val DAY_SHORT = mapOf("mon" to "Пн", "tue" to "Вт", "wed" to "Ср", "thu" to "Чт", "fri" to "Пт")
-    val DAY_FULL = mapOf("mon" to "Понедельник", "tue" to "Вторник", "wed" to "Среда", "thu" to "Четверг", "fri" to "Пятница")
+    val ALL_DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    val DAY_SHORT = mapOf(
+        "mon" to "Пн",
+        "tue" to "Вт",
+        "wed" to "Ср",
+        "thu" to "Чт",
+        "fri" to "Пт",
+        "sat" to "Сб",
+        "sun" to "Вс"
+    )
+    val DAY_FULL = mapOf(
+        "mon" to "Понедельник",
+        "tue" to "Вторник",
+        "wed" to "Среда",
+        "thu" to "Четверг",
+        "fri" to "Пятница",
+        "sat" to "Суббота",
+        "sun" to "Воскресенье"
+    )
 
     val ICON_OPTIONS = listOf(
         "physics" to "Физика",
@@ -473,14 +491,16 @@ object ScheduleRepository {
                     val bell = bells[lesson.lessonNumber] ?: BellSlot(lesson.lessonNumber, "08:10", "08:50")
                     ResolvedLesson(lesson, bell, toMin(bell.start), toMin(bell.end))
                 }
+                val isWeekendToday = (dayKey == "sat" || dayKey == "sun") && active.isEmpty()
                 TimelineResult(
                     statusKicker = DAY_SHORT[dayKey] ?: "Пн",
                     hero = null,
-                    countdownLabel = "Уроки закончились",
+                    countdownLabel = if (isWeekendToday) "Отдых" else "Уроки закончились",
                     progressPercent = 0,
                     rightTitle = "Завтра",
-                    rightDayLabel = DAY_SHORT[tomorrowKey] ?: "Вт",
-                    upcoming = tomorrowList.take(maxCount)
+                    rightDayLabel = DAY_SHORT[tomorrowKey] ?: "Пн",
+                    upcoming = tomorrowList.take(maxCount),
+                    emptyHeroTitle = if (isWeekendToday) "Выходной" else "На сегодня всё"
                 )
             }
         }
@@ -493,13 +513,16 @@ object ScheduleRepository {
             Calendar.WEDNESDAY -> "wed"
             Calendar.THURSDAY -> "thu"
             Calendar.FRIDAY -> "fri"
+            Calendar.SATURDAY -> "sat"
+            Calendar.SUNDAY -> "sun"
             else -> "mon"
         }
     }
 
     fun nextDayKey(day: String): String {
-        val idx = DAY_KEYS.indexOf(day)
-        return DAY_KEYS[(idx + 1) % DAY_KEYS.size]
+        val idx = ALL_DAY_KEYS.indexOf(day)
+        if (idx == -1) return "mon"
+        return ALL_DAY_KEYS[(idx + 1) % ALL_DAY_KEYS.size]
     }
 
     fun toMin(hhmm: String): Int {
