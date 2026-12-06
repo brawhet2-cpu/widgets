@@ -4,296 +4,354 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.util.Locale
+import kotlin.math.roundToInt
 
 object WidgetCustomizerHelper {
 
-    private var selectedElementKey: String = "heroTitle"
+    private var selectedElementKey: String = "hero_title"
+
+    private fun dp(context: Context, value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            context.resources.displayMetrics
+        ).roundToInt()
+    }
+
+    private fun makePillBg(fillColor: Int, strokeColor: Int, radiusDp: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * 2.5f
+            setColor(fillColor)
+            setStroke(2, strokeColor)
+        }
+    }
 
     fun appendCustomizerControls(
         context: Context,
         container: LinearLayout,
-        onRefreshAll: () -> Unit
+        onChanged: () -> Unit
     ) {
-        val density = context.resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
-        fun rounded(hex: String, r: Float, stroke: String? = null) = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = r * density
-            setColor(Color.parseColor(hex))
-            if (stroke != null) setStroke(1, Color.parseColor(stroke))
-        }
-        fun hairline(): View = View(context).apply {
-            setBackgroundColor(Color.parseColor("#10FFFFFF"))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(10)
+        val root = ScheduleRepository.loadJson(context)
+        val currentFontScale = ScheduleRepository.getFontScale(root)
+        val fontPct = (currentFontScale * 100f).roundToInt()
+
+        val divider = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(context, 1)
+            ).apply {
+                topMargin = dp(context, 14)
+                bottomMargin = dp(context, 12)
             }
+            setBackgroundColor(Color.parseColor("#2A3548"))
         }
+        container.addView(divider)
 
-        val rootJson = ScheduleRepository.loadJson(context)
-        val curFontPct = (ScheduleRepository.getFontScale(rootJson) * 100).toInt().coerceIn(75, 150)
-
-        container.addView(hairline())
-
-        // 1. FONT SIZE SLIDER (75% - 150%)
-        val fontHeader = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        fontHeader.addView(TextView(context).apply {
+        // --- 1. Font scale slider ---
+        val fontHeader = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val fontTitleTv = TextView(context).apply {
             text = "Размер текста в виджете"
-            textSize = 12f
-            setTextColor(Color.parseColor("#C6CCD6"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        val fontPctTv = TextView(context).apply {
-            text = "$curFontPct%"
-            textSize = 12f
-            typeface = Typeface.MONOSPACE
             setTextColor(Color.WHITE)
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        fontHeader.addView(fontPctTv)
+        val fontValTv = TextView(context).apply {
+            text = "$fontPct%"
+            setTextColor(Color.parseColor("#60A5FA"))
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+        }
+        fontHeader.addView(fontTitleTv)
+        fontHeader.addView(fontValTv)
         container.addView(fontHeader)
 
         val fontSeek = SeekBar(context).apply {
-            max = 75
-            progress = (curFontPct - 75).coerceIn(0, 75)
-            setPadding(0, dp(8), 0, dp(4))
+            max = 70 // 75% .. 145%
+            progress = (fontPct - 75).coerceIn(0, 70)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(context, 6)
+                bottomMargin = dp(context, 14)
+            }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    fontPctTv.text = "${75 + p}%"
+                    val pct = 75 + p
+                    fontValTv.text = "$pct%"
+                    if (fromUser) {
+                        val r = ScheduleRepository.loadJson(context)
+                        ScheduleRepository.setFontScale(r, pct / 100f)
+                        ScheduleRepository.saveJson(context, r)
+                        ScheduleWidgetProvider.refreshAllWidgets(context)
+                        onChanged()
+                    }
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    val pct = 75 + (sb?.progress ?: 25)
-                    ScheduleRepository.updateAppearance(context) {
-                        it.put("fontScale", pct / 100.0)
-                    }
-                    ScheduleWidgetProvider.refreshAllWidgets(context)
-                    onRefreshAll()
-                }
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
         container.addView(fontSeek)
 
-        val fontPresets = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4), 0, dp(4))
-        }
-        listOf(85, 100, 115, 130).forEach { pct ->
-            val active = curFontPct == pct
-            fontPresets.addView(TextView(context).apply {
-                text = "$pct%"
-                textSize = 11f
-                typeface = Typeface.MONOSPACE
-                setTextColor(if (active) Color.WHITE else Color.parseColor("#8E97A6"))
-                background = rounded(if (active) "#33FFFFFF" else "#0DFFFFFF", 6f)
-                setPadding(dp(9), dp(4), dp(9), dp(4))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { rightMargin = dp(6) }
-                setOnClickListener {
-                    ScheduleRepository.updateAppearance(context) { it.put("fontScale", pct / 100.0) }
-                    ScheduleWidgetProvider.refreshAllWidgets(context)
-                    onRefreshAll()
-                }
-            })
-        }
-        container.addView(fontPresets)
-
-        container.addView(hairline())
-
-        // 2. ELEMENT CONSTRUCTOR (Scale & X/Y Shift per element)
-        val cHeader = LinearLayout(context).apply {
+        // --- 2. Element constructor ---
+        val ctorHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(8))
-        }
-        cHeader.addView(TextView(context).apply {
-            text = "Конструктор элементов (Android 12+)"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#D1D6E0"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        cHeader.addView(TextView(context).apply {
-            text = "Сброс позиций"
-            textSize = 11f
-            setTextColor(Color.parseColor("#9BA3B2"))
-            background = rounded("#1C2027", 6f, "#14FFFFFF")
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            setOnClickListener {
-                ScheduleRepository.resetAllTransforms(context)
-                ScheduleWidgetProvider.refreshAllWidgets(context)
-                onRefreshAll()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(context, 8)
             }
-        })
-        container.addView(cHeader)
+        }
+        val ctorTitleTv = TextView(context).apply {
+            text = "Конструктор элементов виджета"
+            setTextColor(Color.WHITE)
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val resetBtn = TextView(context).apply {
+            text = "Сбросить всё"
+            setTextColor(Color.parseColor("#F87171"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 5))
+            background = makePillBg(Color.parseColor("#2A181D"), Color.parseColor("#7F1D1D"), 8)
+            setOnClickListener {
+                val r = ScheduleRepository.loadJson(context)
+                ScheduleRepository.resetElementTransforms(r)
+                ScheduleRepository.saveJson(context, r)
+                ScheduleWidgetProvider.refreshAllWidgets(context)
+                onChanged()
+            }
+        }
+        ctorHeader.addView(ctorTitleTv)
+        ctorHeader.addView(resetBtn)
+        container.addView(ctorHeader)
 
-        // Element selector chips (2 columns)
-        ScheduleRepository.ELEMENT_KEYS.chunked(2).forEach { pair ->
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
+        val elements = ScheduleRepository.CUSTOMIZABLE_ELEMENTS
+        if (elements.none { it.first == selectedElementKey }) {
+            selectedElementKey = elements.first().first
+        }
+
+        val chipsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(context, 10)
+            }
+        }
+
+        elements.forEach { (key, label) ->
+            val isSel = key == selectedElementKey
+            val chip = TextView(context).apply {
+                text = if (isSel) "●  $label" else "○  $label"
+                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                textSize = 12.5f
+                if (isSel) setTypeface(null, Typeface.BOLD)
+                setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
+                background = makePillBg(
+                    if (isSel) Color.parseColor("#1E3A5F") else Color.parseColor("#141B29"),
+                    if (isSel) Color.parseColor("#3B82F6") else Color.parseColor("#263144"),
+                    8
+                )
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(5) }
-            }
-            pair.forEachIndexed { idx, key ->
-                val active = selectedElementKey == key
-                row.addView(TextView(context).apply {
-                    text = ScheduleRepository.ELEMENT_LABELS[key] ?: key
-                    textSize = 11f
-                    maxLines = 1
-                    gravity = Gravity.CENTER
-                    setTextColor(if (active) Color.WHITE else Color.parseColor("#8E97A6"))
-                    background = rounded(
-                        if (active) "#262B35" else "#16191F",
-                        7f,
-                        if (active) "#5A7EC8" else "#10FFFFFF"
-                    )
-                    setPadding(dp(6), dp(6), dp(6), dp(6))
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (idx == 0) rightMargin = dp(5)
-                    }
-                    setOnClickListener {
-                        selectedElementKey = key
-                        onRefreshAll()
-                    }
-                })
-            }
-            container.addView(row)
-        }
-
-        val curT = ScheduleRepository.getElementTransform(rootJson, selectedElementKey)
-        val scalePct = (curT.scale * 100).toInt()
-
-        // Scale slider for selected element
-        val scHeader = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, 0)
-        }
-        scHeader.addView(TextView(context).apply {
-            text = "Масштаб элемента"
-            textSize = 11.5f
-            setTextColor(Color.parseColor("#B6BECB"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        val scLabel = TextView(context).apply {
-            text = "$scalePct%"
-            textSize = 11.5f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.WHITE)
-        }
-        scHeader.addView(scLabel)
-        container.addView(scHeader)
-
-        container.addView(SeekBar(context).apply {
-            max = 120 // 60% .. 180%
-            progress = (scalePct - 60).coerceIn(0, 120)
-            setPadding(0, dp(6), 0, dp(6))
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                    scLabel.text = "${60 + p}%"
+                ).apply {
+                    bottomMargin = dp(context, 5)
                 }
-                override fun onStartTrackingTouch(sb: SeekBar?) {}
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    val nextScale = (60 + (sb?.progress ?: 40)) / 100f
-                    ScheduleRepository.updateElementTransform(context, selectedElementKey) {
-                        it.scale = nextScale
-                    }
-                    ScheduleWidgetProvider.refreshAllWidgets(context)
-                    onRefreshAll()
+                setOnClickListener {
+                    selectedElementKey = key
+                    onChanged()
                 }
-            })
-        })
+            }
+            chipsRow.addView(chip)
+        }
+        container.addView(chipsRow)
 
-        // D-Pad buttons for X/Y position offset
-        val posRow = LinearLayout(context).apply {
+        val currentTransform = ScheduleRepository.getElementTransform(root, selectedElementKey)
+        val scalePct = (currentTransform.scale * 100f).roundToInt()
+
+        val scaleHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
-        posRow.addView(TextView(context).apply {
-            text = "Сдвиг: X=${curT.offsetX.toInt()}dp, Y=${curT.offsetY.toInt()}dp"
-            textSize = 11.5f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#B6BECB"))
+        val scaleLbl = TextView(context).apply {
+            text = "Масштаб выбранного элемента"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
+        }
+        val scaleValTv = TextView(context).apply {
+            text = String.format(Locale.US, "%.2fx (%d%%)", currentTransform.scale, scalePct)
+            setTextColor(Color.parseColor("#60A5FA"))
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+        }
+        scaleHeader.addView(scaleLbl)
+        scaleHeader.addView(scaleValTv)
+        container.addView(scaleHeader)
 
-        listOf(
-            "←" to (-2f to 0f),
-            "→" to (2f to 0f),
-            "↑" to (0f to -2f),
-            "↓" to (0f to 2f)
-        ).forEach { (arrow, delta) ->
-            posRow.addView(TextView(context).apply {
-                text = arrow
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = rounded("#1C2027", 7f, "#18FFFFFF")
-                layoutParams = LinearLayout.LayoutParams(dp(32), dp(30)).apply { leftMargin = dp(4) }
-                setOnClickListener {
-                    ScheduleRepository.updateElementTransform(context, selectedElementKey) {
-                        it.offsetX = (it.offsetX + delta.first).coerceIn(-60f, 60f)
-                        it.offsetY = (it.offsetY + delta.second).coerceIn(-60f, 60f)
+        val scaleSeek = SeekBar(context).apply {
+            max = 100 // 60% .. 160%
+            progress = (scalePct - 60).coerceIn(0, 100)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(context, 4)
+                bottomMargin = dp(context, 10)
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    val newScale = (60 + p) / 100f
+                    scaleValTv.text = String.format(Locale.US, "%.2fx (%d%%)", newScale, 60 + p)
+                    if (fromUser) {
+                        val r = ScheduleRepository.loadJson(context)
+                        val t = ScheduleRepository.getElementTransform(r, selectedElementKey)
+                        t.scale = newScale
+                        ScheduleRepository.setElementTransform(r, selectedElementKey, t)
+                        ScheduleRepository.saveJson(context, r)
+                        ScheduleWidgetProvider.refreshAllWidgets(context)
+                        onChanged()
                     }
-                    ScheduleWidgetProvider.refreshAllWidgets(context)
-                    onRefreshAll()
                 }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
-        container.addView(posRow)
+        container.addView(scaleSeek)
+
+        val posInfoTv = TextView(context).apply {
+            text = "Сдвиг позиции: X = ${currentTransform.offsetX} dp, Y = ${currentTransform.offsetY} dp"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12.5f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(context, 8)
+            }
+        }
+        container.addView(posInfoTv)
+
+        fun updateOffset(dx: Int, dy: Int, resetPos: Boolean = false) {
+            val r = ScheduleRepository.loadJson(context)
+            val t = ScheduleRepository.getElementTransform(r, selectedElementKey)
+            if (resetPos) {
+                t.offsetX = 0
+                t.offsetY = 0
+            } else {
+                t.offsetX = (t.offsetX + dx).coerceIn(-80, 80)
+                t.offsetY = (t.offsetY + dy).coerceIn(-80, 80)
+            }
+            ScheduleRepository.setElementTransform(r, selectedElementKey, t)
+            ScheduleRepository.saveJson(context, r)
+            ScheduleWidgetProvider.refreshAllWidgets(context)
+            onChanged()
+        }
+
+        val dpadRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        fun makeDirBtn(label: String, onClick: () -> Unit): Button {
+            return Button(context).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                isAllCaps = false
+                background = makePillBg(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 8)
+                layoutParams = LinearLayout.LayoutParams(0, dp(context, 38), 1f).apply {
+                    marginStart = dp(context, 3)
+                    marginEnd = dp(context, 3)
+                }
+                setOnClickListener { onClick() }
+            }
+        }
+
+        dpadRow.addView(makeDirBtn("←") { updateOffset(-2, 0) })
+        dpadRow.addView(makeDirBtn("↑") { updateOffset(0, -2) })
+        dpadRow.addView(makeDirBtn("Центр") { updateOffset(0, 0, resetPos = true) })
+        dpadRow.addView(makeDirBtn("↓") { updateOffset(0, 2) })
+        dpadRow.addView(makeDirBtn("→") { updateOffset(2, 0) })
+        container.addView(dpadRow)
     }
 
     fun applyPreviewScaleAndTransforms(
         context: Context,
         fontScale: Float,
-        statusTv: View,
-        heroIconWrap: View,
-        heroTitleWrap: View,
-        heroTitleTv: TextView,
+        statusTv: TextView?,
+        heroIconWrap: View?,
+        heroTitleWrap: View?,
+        heroTitleTv: TextView?,
         heroRoomTv: TextView?,
-        heroTimeTv: TextView,
-        cdTv: TextView,
-        pb: View,
-        rightHeader: View,
-        rightTitleTv: TextView,
-        dayRightTv: TextView,
-        rightScroll: View
+        heroTimeTv: TextView?,
+        cdTv: TextView?,
+        pb: View?,
+        rightHeader: View?,
+        rightTitleTv: TextView?,
+        dayRightTv: TextView?,
+        rightScroll: ScrollView?
     ) {
+        val root = ScheduleRepository.loadJson(context)
         val density = context.resources.displayMetrics.density
-        val rootJson = ScheduleRepository.loadJson(context)
 
-        (statusTv as? TextView)?.textSize = 11.5f * fontScale
-        heroTitleTv.textSize = 14f * fontScale
-        heroRoomTv?.textSize = 10.5f * fontScale
-        heroTimeTv.textSize = 14f * fontScale
-        cdTv.textSize = 11f * fontScale
-        rightTitleTv.textSize = 12.5f * fontScale
-        dayRightTv.textSize = 12f * fontScale
+        statusTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f * fontScale)
+        heroTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * fontScale)
+        heroRoomTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+        heroTimeTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * fontScale)
+        cdTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
+        rightTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f * fontScale)
+        dayRightTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
 
-        fun bindTransform(v: View, key: String) {
-            val t = ScheduleRepository.getElementTransform(rootJson, key)
+        fun applyViewTransform(v: View?, key: String) {
+            if (v == null) return
+            val t = ScheduleRepository.getElementTransform(root, key)
             v.scaleX = t.scale
             v.scaleY = t.scale
             v.translationX = t.offsetX * density
             v.translationY = t.offsetY * density
         }
 
-        bindTransform(statusTv, "status")
-        bindTransform(heroIconWrap, "heroIcon")
-        bindTransform(heroTitleWrap, "heroTitle")
-        bindTransform(heroTimeTv, "heroTime")
-        bindTransform(cdTv, "countdown")
-        bindTransform(pb, "progress")
-        bindTransform(rightHeader, "rightHeader")
-        bindTransform(rightScroll, "rightList")
+        applyViewTransform(statusTv, "status")
+        applyViewTransform(heroIconWrap, "hero_icon")
+        applyViewTransform(heroTitleWrap, "hero_title")
+        applyViewTransform(heroTimeTv, "hero_time")
+        applyViewTransform(cdTv, "hero_time")
+        applyViewTransform(pb, "hero_progress")
+        applyViewTransform(rightHeader, "right_header")
+        applyViewTransform(rightScroll, "right_list")
     }
 }
