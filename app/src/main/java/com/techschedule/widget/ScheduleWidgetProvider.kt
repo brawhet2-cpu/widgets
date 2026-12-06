@@ -142,7 +142,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                     }
                 } else {
                     val cal = Calendar.getInstance()
-                    views.setTextViewText(R.id.tv_hero_subject, "На сегодня всё")
+                    views.setTextViewText(R.id.tv_hero_subject, timeline.emptyHeroTitle)
                     views.setTextViewText(
                         R.id.tv_hero_time,
                         String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
