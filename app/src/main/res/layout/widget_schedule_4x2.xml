@@ -20,16 +20,16 @@
         android:orientation="horizontal"
         android:padding="10dp">
 
-        <!-- Left hero card -->
+        <!-- Left hero card (как в демонстрации) -->
         <LinearLayout
             android:id="@+id/widget_left_panel"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1.12"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="0.95"
             android:background="@drawable/widget_left_panel_bg"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:padding="11dp">
 
             <TextView
                 android:id="@+id/widget_status_badge"
@@ -37,9 +37,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Урок 1"
-                android:textColor="#60A5FA"
-                android:textSize="9sp"
+                android:text="Воскресенье"
+                android:textColor="#94A3B8"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -52,11 +52,11 @@
 
                 <FrameLayout
                     android:id="@+id/hero_icon_wrap"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="9dp"
                     android:background="@drawable/widget_small_icon_bg"
-                    android:padding="6dp">
+                    android:padding="7dp">
 
                     <ImageView
                         android:id="@+id/widget_hero_icon"
@@ -78,77 +78,71 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:text="Алгебра"
+                        android:text="На сегодня всё"
                         android:textColor="#FFFFFF"
-                        android:textSize="14sp"
+                        android:textSize="14.5sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/widget_hero_room"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="Каб. 204"
-                        android:textColor="#B8C7E0"
+                        android:text="Уроки закончились"
+                        android:textColor="#94A3B8"
                         android:textSize="10.5sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/widget_hero_time"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="17:11"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/widget_hero_time"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="08:10 – 08:50"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_hero_countdown"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="До звонка 15 мин"
-                    android:textColor="#60A5FA"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/widget_hero_countdown"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Отдых до завтра"
+                android:textColor="#94A3B8"
+                android:textSize="10.5sp" />
 
             <ProgressBar
                 android:id="@+id/widget_hero_progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
                 android:layout_height="4dp"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="6dp"
                 android:max="100"
                 android:progress="40"
                 android:progressDrawable="@drawable/widget_progress_drawable" />
         </LinearLayout>
 
-        <!-- Right upcoming list -->
+        <!-- Right upcoming list (свободно прокручивается без стрелочек) -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_weight="1.15"
+            android:orientation="vertical"
+            android:paddingTop="2dp"
+            android:paddingEnd="2dp">
 
             <LinearLayout
                 android:id="@+id/right_header_wrap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -159,9 +153,9 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Далее"
-                    android:textColor="#B8C7E0"
-                    android:textSize="9.5sp"
+                    android:text="Завтра"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -169,8 +163,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Пн"
-                    android:textColor="#FFFFFF"
-                    android:textSize="10.5sp"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -184,7 +178,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:divider="@android:color/transparent"
-                    android:dividerHeight="4dp"
+                    android:dividerHeight="6dp"
                     android:scrollbars="none" />
 
                 <TextView
