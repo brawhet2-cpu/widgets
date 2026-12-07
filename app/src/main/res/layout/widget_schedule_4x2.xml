@@ -20,7 +20,7 @@
         android:orientation="horizontal"
         android:padding="10dp">
 
-        <!-- Left hero card (как в демонстрации) -->
+        <!-- Left hero card -->
         <LinearLayout
             android:id="@+id/widget_left_panel"
             android:layout_width="0dp"
@@ -37,7 +37,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Воскресенье"
+                android:text="Вне уроков"
                 android:textColor="#94A3B8"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
@@ -129,7 +129,7 @@
                 android:progressDrawable="@drawable/widget_progress_drawable" />
         </LinearLayout>
 
-        <!-- Right upcoming list (свободно прокручивается без стрелочек) -->
+        <!-- Right upcoming list -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -177,8 +177,10 @@
                     android:id="@+id/widget_lessons_list"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:clipToPadding="false"
                     android:divider="@android:color/transparent"
                     android:dividerHeight="6dp"
+                    android:paddingBottom="18dp"
                     android:scrollbars="none" />
 
                 <TextView
@@ -186,9 +188,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
-                    android:text="Нет пар"
+                    android:letterSpacing="0.2"
+                    android:text="•••"
                     android:textColor="#94A3B8"
-                    android:textSize="11sp"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
                     android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
