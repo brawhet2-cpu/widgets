@@ -10,7 +10,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
-import android.text.TextUtils
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -24,9 +25,11 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.techschedule.widget.ACTION_REFRESH"
-        const val ACTION_TOGGLE_HERO_MARQUEE = "com.techschedule.widget.ACTION_TOGGLE_HERO_MARQUEE"
+        const val ACTION_ANIMATE_HERO = "com.techschedule.widget.ACTION_ANIMATE_HERO"
 
-        private var isHeroMarqueeActive: Boolean = false
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private var activeAnimRunnable: Runnable? = null
+        private var currentAnimDisplayText: String? = null
 
         fun refreshAllWidgets(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
@@ -64,6 +67,60 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 alarmManager.setExact(AlarmManager.RTC, cal.timeInMillis, pi)
             } catch (_: SecurityException) {
                 alarmManager.set(AlarmManager.RTC, cal.timeInMillis, pi)
+            }
+        }
+
+        private fun startBounceMarquee(context: Context, fullTitle: String) {
+            activeAnimRunnable?.let { mainHandler.removeCallbacks(it) }
+            val appCtx = context.applicationContext
+            val windowLen = 14
+            if (fullTitle.length <= windowLen) {
+                currentAnimDisplayText = null
+                refreshAllWidgets(appCtx)
+                return
+            }
+
+            val maxOffset = fullTitle.length - windowLen
+            val sequence = mutableListOf<Int>()
+            // Пауза в начале -> плавный сдвиг до конца -> пауза в конце -> возврат обратно в начало
+            repeat(3) { sequence.add(0) }
+            for (pos in 1..maxOffset) sequence.add(pos)
+            repeat(4) { sequence.add(maxOffset) }
+            for (pos in (maxOffset - 1) downTo 0) sequence.add(pos)
+
+            var stepIdx = 0
+            val runnable = object : Runnable {
+                override fun run() {
+                    if (stepIdx >= sequence.size) {
+                        currentAnimDisplayText = null
+                        activeAnimRunnable = null
+                        pushHeroTextOnly(appCtx, fullTitle)
+                        return
+                    }
+                    val offset = sequence[stepIdx]
+                    val slice = if (offset == 0) {
+                        fullTitle
+                    } else {
+                        fullTitle.substring(offset)
+                    }
+                    currentAnimDisplayText = slice
+                    pushHeroTextOnly(appCtx, slice)
+                    stepIdx++
+                    mainHandler.postDelayed(this, 190L)
+                }
+            }
+            activeAnimRunnable = runnable
+            mainHandler.post(runnable)
+        }
+
+        private fun pushHeroTextOnly(context: Context, textToShow: String) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, ScheduleWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            for (id in ids) {
+                val partial = RemoteViews(context.packageName, R.layout.widget_schedule_4x2)
+                partial.setTextViewText(R.id.widget_hero_title, textToShow)
+                mgr.partiallyUpdateAppWidget(id, partial)
             }
         }
 
@@ -133,20 +190,22 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_status_badge, timeline.statusKicker)
             views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
 
+            val fullHeroTitle: String
             if (hero != null) {
                 val baseTitle = hero.lesson.shortName.ifBlank { hero.lesson.subject }
-                val titleStr = if (showNum) "${hero.lesson.lessonNumber}. $baseTitle" else baseTitle
+                fullHeroTitle = if (showNum) "${hero.lesson.lessonNumber}. $baseTitle" else baseTitle
                 val roomStr = if (hero.lesson.room.isNotBlank()) "Каб. ${hero.lesson.room}" else ""
                 views.setImageViewResource(R.id.widget_hero_icon, ScheduleRepository.iconResFor(hero.lesson.icon))
-                views.setTextViewText(R.id.widget_hero_title, titleStr)
+                views.setTextViewText(R.id.widget_hero_title, currentAnimDisplayText ?: fullHeroTitle)
                 views.setTextViewText(R.id.widget_hero_room, roomStr)
                 views.setViewVisibility(R.id.widget_hero_room, if (roomStr.isNotEmpty()) View.VISIBLE else View.GONE)
                 views.setTextViewText(R.id.widget_hero_time, "${hero.bell.start} – ${hero.bell.end}")
                 views.setTextViewText(R.id.widget_hero_countdown, timeline.countdownLabel)
             } else {
+                fullHeroTitle = timeline.emptyHeroTitle
                 val nowTimeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 views.setImageViewResource(R.id.widget_hero_icon, R.drawable.ic_subj_default)
-                views.setTextViewText(R.id.widget_hero_title, timeline.emptyHeroTitle)
+                views.setTextViewText(R.id.widget_hero_title, currentAnimDisplayText ?: fullHeroTitle)
                 views.setTextViewText(R.id.widget_hero_room, timeline.countdownLabel)
                 views.setViewVisibility(R.id.widget_hero_room, View.VISIBLE)
                 views.setTextViewText(R.id.widget_hero_time, nowTimeStr)
@@ -156,9 +215,6 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widget_hero_title, primaryTextColor)
             views.setTextColor(R.id.widget_hero_time, primaryTextColor)
             views.setTextColor(R.id.widget_right_header, primaryTextColor)
-
-            // Бегущая дорожка только для левого названия урока при нажатии на него
-            views.setBoolean(R.id.widget_hero_title, "setSelected", isHeroMarqueeActive)
 
             views.setTextViewTextSize(R.id.widget_hero_title, TypedValue.COMPLEX_UNIT_SP, 14.5f * fontScale)
             views.setTextViewTextSize(R.id.widget_hero_room, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
@@ -193,12 +249,12 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
 
-            // Клик по названию урока слева включает/выключает бегущую строку
-            val toggleMarqueeIntent = Intent(context, ScheduleWidgetProvider::class.java).apply {
-                action = ACTION_TOGGLE_HERO_MARQUEE
+            // Клик по названию урока слева запускает прокрутку до конца и плавный возврат обратно
+            val animateIntent = Intent(context, ScheduleWidgetProvider::class.java).apply {
+                action = ACTION_ANIMATE_HERO
             }
-            val toggleMarqueePi = PendingIntent.getBroadcast(context, 2002, toggleMarqueeIntent, flags)
-            views.setOnClickPendingIntent(R.id.widget_hero_title, toggleMarqueePi)
+            val animatePi = PendingIntent.getBroadcast(context, 2002, animateIntent, flags)
+            views.setOnClickPendingIntent(R.id.widget_hero_title, animatePi)
 
             // Клик по остальной левой карточке открывает приложение
             val openAppPi = PendingIntent.getActivity(
@@ -231,9 +287,18 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH -> refreshAllWidgets(context)
-            ACTION_TOGGLE_HERO_MARQUEE -> {
-                isHeroMarqueeActive = !isHeroMarqueeActive
-                refreshAllWidgets(context)
+            ACTION_ANIMATE_HERO -> {
+                val root = ScheduleRepository.loadJson(context)
+                val showNum = ScheduleRepository.showLessonNumbers(root)
+                val timeline = ScheduleRepository.computeTimeline(context)
+                val hero = timeline.hero
+                val fullTitle = if (hero != null) {
+                    val base = hero.lesson.shortName.ifBlank { hero.lesson.subject }
+                    if (showNum) "${hero.lesson.lessonNumber}. $base" else base
+                } else {
+                    timeline.emptyHeroTitle
+                }
+                startBounceMarquee(context, fullTitle)
             }
         }
     }

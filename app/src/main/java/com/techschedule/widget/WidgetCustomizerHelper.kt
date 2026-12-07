@@ -1,12 +1,15 @@
 package com.techschedule.widget
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -20,13 +23,19 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
 object WidgetCustomizerHelper {
 
+    const val REQ_EXPORT_BACKUP_JSON = 7401
+    const val REQ_IMPORT_BACKUP_JSON = 7402
+
     private var selectedElementKey: String = "hero_title"
     private var previewMarqueeActive: Boolean = false
+    private var pendingOnChanged: (() -> Unit)? = null
 
     private fun dp(context: Context, value: Int): Int {
         return TypedValue.applyDimension(
@@ -45,11 +54,87 @@ object WidgetCustomizerHelper {
         }
     }
 
+    fun handleActivityResult(
+        context: Context,
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ): Boolean {
+        if (requestCode != REQ_EXPORT_BACKUP_JSON && requestCode != REQ_IMPORT_BACKUP_JSON) {
+            return false
+        }
+        val uri: Uri = data?.data ?: return true
+        if (resultCode != Activity.RESULT_OK) return true
+
+        if (requestCode == REQ_EXPORT_BACKUP_JSON) {
+            try {
+                val fullJson = ScheduleRepository.loadJson(context).toString(2)
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(fullJson.toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "Файл резервной копии .json сохранён!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Ошибка сохранения: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            return true
+        }
+
+        if (requestCode == REQ_IMPORT_BACKUP_JSON) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText()
+                }?.trim().orEmpty()
+                if (applyImportedJsonString(context, raw)) {
+                    pendingOnChanged?.invoke()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Ошибка чтения файла: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            return true
+        }
+        return false
+    }
+
+    fun applyImportedJsonString(context: Context, raw: String): Boolean {
+        if (raw.isEmpty()) {
+            Toast.makeText(context, "Файл пустой", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return try {
+            val parsed = JSONObject(raw)
+            if (!parsed.has("schedule") && !parsed.has("appearance") && !parsed.has("bells")) {
+                Toast.makeText(context, "Неверный формат JSON-файла настроек", Toast.LENGTH_SHORT).show()
+                return false
+            }
+            val current = ScheduleRepository.loadJson(context)
+            if (parsed.has("appearance")) {
+                current.put("appearance", parsed.getJSONObject("appearance"))
+            }
+            if (parsed.has("schedule")) {
+                current.put("schedule", parsed.getJSONObject("schedule"))
+            }
+            if (parsed.has("bells")) {
+                current.put("bells", parsed.getJSONArray("bells"))
+            }
+            if (parsed.has("apiBaseUrl")) {
+                current.put("apiBaseUrl", parsed.optString("apiBaseUrl"))
+            }
+            ScheduleRepository.saveJson(context, current)
+            ScheduleWidgetProvider.refreshAllWidgets(context)
+            Toast.makeText(context, "Дизайн, расписание и звонки загружены!", Toast.LENGTH_SHORT).show()
+            true
+        } catch (e: Exception) {
+            Toast.makeText(context, "Ошибка JSON: ${e.message}", Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
     fun appendCustomizerControls(
         context: Context,
         container: LinearLayout,
         onChanged: () -> Unit
     ) {
+        pendingOnChanged = onChanged
         val root = ScheduleRepository.loadJson(context)
         val currentFontScale = ScheduleRepository.getFontScale(root)
         val fontPct = (currentFontScale * 100f).roundToInt()
@@ -93,7 +178,7 @@ object WidgetCustomizerHelper {
         container.addView(fontHeader)
 
         val fontSeek = SeekBar(context).apply {
-            max = 70 // 75% .. 145%
+            max = 70
             progress = (fontPct - 75).coerceIn(0, 70)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -228,7 +313,7 @@ object WidgetCustomizerHelper {
         container.addView(scaleHeader)
 
         val scaleSeek = SeekBar(context).apply {
-            max = 100 // 60% .. 160%
+            max = 100
             progress = (scalePct - 60).coerceIn(0, 100)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -319,7 +404,7 @@ object WidgetCustomizerHelper {
         dpadRow.addView(makeDirBtn("→") { updateOffset(1, 0) })
         container.addView(dpadRow)
 
-        // --- 3. Full Backup Export & Import (Design + Schedule + Bells) ---
+        // --- 3. Full Backup Export & Import (.json file + clipboard) ---
         val backupDivider = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -354,7 +439,7 @@ object WidgetCustomizerHelper {
         }
 
         val exportAllBtn = Button(context).apply {
-            text = "Экспорт всего"
+            text = "Экспорт .json"
             setTextColor(Color.parseColor("#FBFAFE"))
             textSize = 12.5f
             isAllCaps = false
@@ -363,22 +448,19 @@ object WidgetCustomizerHelper {
                 marginEnd = dp(context, 6)
             }
             setOnClickListener {
-                val fullJson = ScheduleRepository.loadJson(context).toString(2)
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("TechScheduleFullBackup", fullJson))
-                Toast.makeText(context, "Весь дизайн и расписание скопированы в буфер", Toast.LENGTH_SHORT).show()
+                showExportChoiceDialog(context)
             }
         }
 
         val importAllBtn = Button(context).apply {
-            text = "Импорт настроек"
+            text = "Импорт .json"
             setTextColor(Color.parseColor("#FBFAFE"))
             textSize = 12.5f
             isAllCaps = false
             background = makePillBg(Color.parseColor("#1E3A5F"), Color.parseColor("#3B82F6"), 8)
             layoutParams = LinearLayout.LayoutParams(0, dp(context, 40), 1f)
             setOnClickListener {
-                showFullImportDialog(context, onChanged)
+                showImportChoiceDialog(context, onChanged)
             }
         }
 
@@ -387,7 +469,61 @@ object WidgetCustomizerHelper {
         container.addView(backupRow)
     }
 
-    private fun showFullImportDialog(context: Context, onChanged: () -> Unit) {
+    private fun showExportChoiceDialog(context: Context) {
+        val options = arrayOf(
+            "Сохранить файлом .json на телефон",
+            "Скопировать JSON в буфер обмена"
+        )
+        AlertDialog.Builder(context)
+            .setTitle("Экспорт всех настроек и расписания")
+            .setItems(options) { _, which ->
+                if (which == 0) {
+                    val act = context as? Activity
+                    if (act != null) {
+                        val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.getDefault()).format(Date())
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_TITLE, "techschedule_backup_$stamp.json")
+                        }
+                        act.startActivityForResult(intent, REQ_EXPORT_BACKUP_JSON)
+                    }
+                } else {
+                    val fullJson = ScheduleRepository.loadJson(context).toString(2)
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("TechScheduleFullBackup", fullJson))
+                    Toast.makeText(context, "Весь дизайн и расписание скопированы в буфер", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
+
+    private fun showImportChoiceDialog(context: Context, onChanged: () -> Unit) {
+        val options = arrayOf(
+            "Выбрать .json файл из памяти телефона",
+            "Вставить JSON текстом / из буфера"
+        )
+        AlertDialog.Builder(context)
+            .setTitle("Импорт всех настроек и расписания")
+            .setItems(options) { _, which ->
+                if (which == 0) {
+                    val act = context as? Activity
+                    if (act != null) {
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "*/*"))
+                        }
+                        act.startActivityForResult(intent, REQ_IMPORT_BACKUP_JSON)
+                    }
+                } else {
+                    showTextImportDialog(context, onChanged)
+                }
+            }
+            .show()
+    }
+
+    private fun showTextImportDialog(context: Context, onChanged: () -> Unit) {
         val input = EditText(context).apply {
             hint = "Вставьте JSON резервной копии (дизайн + расписание)..."
             setTextColor(Color.parseColor("#FBFAFE"))
@@ -401,7 +537,6 @@ object WidgetCustomizerHelper {
             background = makePillBg(Color.parseColor("#141B29"), Color.parseColor("#334155"), 8)
         }
 
-        // Автоподстановка из буфера обмена, если там уже лежит JSON
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clipText = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
         if (clipText.startsWith("{") && clipText.endsWith("}")) {
@@ -415,39 +550,12 @@ object WidgetCustomizerHelper {
         }
 
         AlertDialog.Builder(context)
-            .setTitle("Импорт всех настроек и расписания")
+            .setTitle("Вставить JSON настроек")
             .setView(wrap)
             .setPositiveButton("Загрузить") { _, _ ->
                 val raw = input.text.toString().trim()
-                if (raw.isEmpty()) {
-                    Toast.makeText(context, "Поле пустое", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                try {
-                    val parsed = JSONObject(raw)
-                    if (!parsed.has("schedule") && !parsed.has("appearance") && !parsed.has("bells")) {
-                        Toast.makeText(context, "Неверный формат файла настроек", Toast.LENGTH_SHORT).show()
-                        return@setPositiveButton
-                    }
-                    val current = ScheduleRepository.loadJson(context)
-                    if (parsed.has("appearance")) {
-                        current.put("appearance", parsed.getJSONObject("appearance"))
-                    }
-                    if (parsed.has("schedule")) {
-                        current.put("schedule", parsed.getJSONObject("schedule"))
-                    }
-                    if (parsed.has("bells")) {
-                        current.put("bells", parsed.getJSONArray("bells"))
-                    }
-                    if (parsed.has("apiBaseUrl")) {
-                        current.put("apiBaseUrl", parsed.optString("apiBaseUrl"))
-                    }
-                    ScheduleRepository.saveJson(context, current)
-                    ScheduleWidgetProvider.refreshAllWidgets(context)
+                if (applyImportedJsonString(context, raw)) {
                     onChanged()
-                    Toast.makeText(context, "Дизайн, расписание и звонки загружены!", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Ошибка JSON: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton("Отмена", null)
@@ -474,7 +582,6 @@ object WidgetCustomizerHelper {
         val density = context.resources.displayMetrics.density
         val primaryColor = Color.parseColor("#FBFAFE")
 
-        // Обновляем цвет акцентного прямоугольника в превью на сплошной #2D2D2F
         val leftCard = heroIconWrap?.parent?.parent as? View
         if (leftCard != null && ScheduleRepository.getLeftCardStyle(root) == "charcoal") {
             leftCard.background = GradientDrawable().apply {
@@ -484,12 +591,10 @@ object WidgetCustomizerHelper {
             }
         }
 
-        // Основной текст #FBFAFE (побочный текст не трогаем)
         heroTitleTv?.setTextColor(primaryColor)
         heroTimeTv?.setTextColor(primaryColor)
         rightTitleTv?.setTextColor(primaryColor)
 
-        // Бегущая дорожка только для названия урока слева при нажатии на него
         heroTitleTv?.apply {
             isSingleLine = true
             maxLines = 1
