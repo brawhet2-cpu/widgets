@@ -10,6 +10,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -34,8 +36,10 @@ object WidgetCustomizerHelper {
     const val REQ_IMPORT_BACKUP_JSON = 7402
 
     private var selectedElementKey: String = "hero_title"
-    private var previewMarqueeActive: Boolean = false
     private var pendingOnChanged: (() -> Unit)? = null
+    private val previewHandler = Handler(Looper.getMainLooper())
+    private var previewAnimRunnable: Runnable? = null
+    private var previewFullHeroTitle: String = ""
 
     private fun dp(context: Context, value: Int): Int {
         return TypedValue.applyDimension(
@@ -151,7 +155,6 @@ object WidgetCustomizerHelper {
         }
         container.addView(divider)
 
-        // --- 1. Font scale slider ---
         val fontHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -205,7 +208,6 @@ object WidgetCustomizerHelper {
         }
         container.addView(fontSeek)
 
-        // --- 2. Element constructor ---
         val ctorHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -404,7 +406,6 @@ object WidgetCustomizerHelper {
         dpadRow.addView(makeDirBtn("→") { updateOffset(1, 0) })
         container.addView(dpadRow)
 
-        // --- 3. Full Backup Export & Import (.json file + clipboard) ---
         val backupDivider = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -562,6 +563,46 @@ object WidgetCustomizerHelper {
             .show()
     }
 
+    private fun startPreviewBounceScroll(tv: TextView, fullTitle: String) {
+        previewAnimRunnable?.let { previewHandler.removeCallbacks(it) }
+        val availWidth = (tv.width - tv.paddingLeft - tv.paddingRight).toFloat()
+        if (availWidth <= 0f) return
+        val fullWidth = tv.paint.measureText(fullTitle)
+        if (fullWidth <= availWidth) return
+
+        var maxOffset = 0
+        for (i in 1 until fullTitle.length) {
+            maxOffset = i
+            if (tv.paint.measureText(fullTitle.substring(i)) <= availWidth) {
+                break
+            }
+        }
+        if (maxOffset <= 0) return
+
+        val sequence = mutableListOf<Int>()
+        repeat(2) { sequence.add(0) }
+        for (pos in 1..maxOffset) sequence.add(pos)
+        repeat(4) { sequence.add(maxOffset) }
+        for (pos in (maxOffset - 1) downTo 0) sequence.add(pos)
+
+        var stepIdx = 0
+        val runnable = object : Runnable {
+            override fun run() {
+                if (stepIdx >= sequence.size) {
+                    tv.text = fullTitle
+                    previewAnimRunnable = null
+                    return
+                }
+                val offset = sequence[stepIdx]
+                tv.text = if (offset == 0) fullTitle else fullTitle.substring(offset)
+                stepIdx++
+                previewHandler.postDelayed(this, 220L)
+            }
+        }
+        previewAnimRunnable = runnable
+        previewHandler.post(runnable)
+    }
+
     fun applyPreviewScaleAndTransforms(
         context: Context,
         fontScale: Float,
@@ -598,13 +639,10 @@ object WidgetCustomizerHelper {
         heroTitleTv?.apply {
             isSingleLine = true
             maxLines = 1
-            ellipsize = if (previewMarqueeActive) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
-            marqueeRepeatLimit = -1
-            isSelected = previewMarqueeActive
+            ellipsize = TextUtils.TruncateAt.END
+            previewFullHeroTitle = text.toString()
             setOnClickListener {
-                previewMarqueeActive = !previewMarqueeActive
-                ellipsize = if (previewMarqueeActive) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
-                isSelected = previewMarqueeActive
+                startPreviewBounceScroll(this, previewFullHeroTitle)
             }
         }
 

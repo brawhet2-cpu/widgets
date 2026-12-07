@@ -70,20 +70,27 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun startBounceMarquee(context: Context, fullTitle: String) {
+        private fun updateAllWidgetsWithoutListReset(context: Context) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, ScheduleWidgetProvider::class.java))
+            for (id in ids) {
+                updateSingleWidget(context, mgr, id)
+            }
+        }
+
+        private fun startBounceMarquee(context: Context, fullTitle: String, fontScale: Float) {
             activeAnimRunnable?.let { mainHandler.removeCallbacks(it) }
             val appCtx = context.applicationContext
-            val windowLen = 14
-            if (fullTitle.length <= windowLen) {
+            val visibleChars = (11f / fontScale.coerceAtLeast(0.75f)).roundToInt().coerceIn(7, 15)
+            if (fullTitle.length <= visibleChars) {
                 currentAnimDisplayText = null
-                refreshAllWidgets(appCtx)
+                updateAllWidgetsWithoutListReset(appCtx)
                 return
             }
 
-            val maxOffset = fullTitle.length - windowLen
+            val maxOffset = (fullTitle.length - visibleChars).coerceAtLeast(1)
             val sequence = mutableListOf<Int>()
-            // Пауза в начале -> плавный сдвиг до конца -> пауза в конце -> возврат обратно в начало
-            repeat(3) { sequence.add(0) }
+            repeat(2) { sequence.add(0) }
             for (pos in 1..maxOffset) sequence.add(pos)
             repeat(4) { sequence.add(maxOffset) }
             for (pos in (maxOffset - 1) downTo 0) sequence.add(pos)
@@ -94,34 +101,22 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                     if (stepIdx >= sequence.size) {
                         currentAnimDisplayText = null
                         activeAnimRunnable = null
-                        pushHeroTextOnly(appCtx, fullTitle)
+                        updateAllWidgetsWithoutListReset(appCtx)
                         return
                     }
                     val offset = sequence[stepIdx]
-                    val slice = if (offset == 0) {
+                    currentAnimDisplayText = if (offset == 0) {
                         fullTitle
                     } else {
                         fullTitle.substring(offset)
                     }
-                    currentAnimDisplayText = slice
-                    pushHeroTextOnly(appCtx, slice)
+                    updateAllWidgetsWithoutListReset(appCtx)
                     stepIdx++
-                    mainHandler.postDelayed(this, 190L)
+                    mainHandler.postDelayed(this, 240L)
                 }
             }
             activeAnimRunnable = runnable
             mainHandler.post(runnable)
-        }
-
-        private fun pushHeroTextOnly(context: Context, textToShow: String) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, ScheduleWidgetProvider::class.java))
-            if (ids.isEmpty()) return
-            for (id in ids) {
-                val partial = RemoteViews(context.packageName, R.layout.widget_schedule_4x2)
-                partial.setTextViewText(R.id.widget_hero_title, textToShow)
-                mgr.partiallyUpdateAppWidget(id, partial)
-            }
         }
 
         private fun resolveBgDrawable(opacity: Double): Int {
@@ -249,7 +244,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
 
-            // Клик по названию урока слева запускает прокрутку до конца и плавный возврат обратно
+            // Клик по названию урока слева запускает плавную прокрутку до конца и возврат обратно
             val animateIntent = Intent(context, ScheduleWidgetProvider::class.java).apply {
                 action = ACTION_ANIMATE_HERO
             }
@@ -290,6 +285,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             ACTION_ANIMATE_HERO -> {
                 val root = ScheduleRepository.loadJson(context)
                 val showNum = ScheduleRepository.showLessonNumbers(root)
+                val fontScale = ScheduleRepository.getFontScale(root)
                 val timeline = ScheduleRepository.computeTimeline(context)
                 val hero = timeline.hero
                 val fullTitle = if (hero != null) {
@@ -298,7 +294,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 } else {
                     timeline.emptyHeroTitle
                 }
-                startBounceMarquee(context, fullTitle)
+                startBounceMarquee(context, fullTitle, fontScale)
             }
         }
     }
