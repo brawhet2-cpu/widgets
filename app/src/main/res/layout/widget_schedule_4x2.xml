@@ -20,7 +20,7 @@
         android:orientation="horizontal"
         android:padding="10dp">
 
-        <!-- Left hero card -->
+        <!-- Left hero card (#2D2D2F opaque) -->
         <LinearLayout
             android:id="@+id/widget_left_panel"
             android:layout_width="0dp"
@@ -76,10 +76,15 @@
                         android:id="@+id/widget_hero_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:clickable="true"
                         android:ellipsize="end"
-                        android:maxLines="2"
+                        android:focusable="true"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:maxLines="1"
+                        android:scrollHorizontally="true"
+                        android:singleLine="true"
                         android:text="На сегодня всё"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#FBFAFE"
                         android:textSize="14.5sp"
                         android:textStyle="bold" />
 
@@ -103,7 +108,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="17:11"
-                android:textColor="#FFFFFF"
+                android:textColor="#FBFAFE"
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
 
@@ -154,7 +159,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Завтра"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FBFAFE"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -163,7 +168,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Пн"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#94A3B8"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>

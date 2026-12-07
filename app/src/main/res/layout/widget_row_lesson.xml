@@ -30,7 +30,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="География (Б)"
-        android:textColor="#FFFFFF"
+        android:textColor="#FBFAFE"
         android:textSize="11.5sp"
         android:textStyle="bold" />
 
