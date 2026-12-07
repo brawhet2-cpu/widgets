@@ -1,23 +1,32 @@
 package com.techschedule.widget
 
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.roundToInt
 
 object WidgetCustomizerHelper {
 
     private var selectedElementKey: String = "hero_title"
+    private var previewMarqueeActive: Boolean = false
 
     private fun dp(context: Context, value: Int): Int {
         return TypedValue.applyDimension(
@@ -68,7 +77,7 @@ object WidgetCustomizerHelper {
         }
         val fontTitleTv = TextView(context).apply {
             text = "Размер текста в виджете"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#FBFAFE"))
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -124,7 +133,7 @@ object WidgetCustomizerHelper {
         }
         val ctorTitleTv = TextView(context).apply {
             text = "Конструктор элементов виджета"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#FBFAFE"))
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -167,12 +176,12 @@ object WidgetCustomizerHelper {
             val isSel = key == selectedElementKey
             val chip = TextView(context).apply {
                 text = if (isSel) "●  $label" else "○  $label"
-                setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                setTextColor(if (isSel) Color.parseColor("#FBFAFE") else Color.parseColor("#94A3B8"))
                 textSize = 12.5f
                 if (isSel) setTypeface(null, Typeface.BOLD)
                 setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
                 background = makePillBg(
-                    if (isSel) Color.parseColor("#1E3A5F") else Color.parseColor("#141B29"),
+                    if (isSel) Color.parseColor("#2D2D2F") else Color.parseColor("#141B29"),
                     if (isSel) Color.parseColor("#3B82F6") else Color.parseColor("#263144"),
                     8
                 )
@@ -204,7 +213,7 @@ object WidgetCustomizerHelper {
         }
         val scaleLbl = TextView(context).apply {
             text = "Масштаб выбранного элемента"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -250,7 +259,7 @@ object WidgetCustomizerHelper {
 
         val posInfoTv = TextView(context).apply {
             text = "Сдвиг позиции (шаг 1 dp): X = ${currentTransform.offsetX} dp, Y = ${currentTransform.offsetY} dp"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#94A3B8"))
             textSize = 12.5f
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -283,16 +292,18 @@ object WidgetCustomizerHelper {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply {
+                bottomMargin = dp(context, 14)
+            }
         }
 
         fun makeDirBtn(label: String, onClick: () -> Unit): Button {
             return Button(context).apply {
                 text = label
-                setTextColor(Color.WHITE)
+                setTextColor(Color.parseColor("#FBFAFE"))
                 textSize = 13f
                 isAllCaps = false
-                background = makePillBg(Color.parseColor("#1E293B"), Color.parseColor("#334155"), 8)
+                background = makePillBg(Color.parseColor("#2D2D2F"), Color.parseColor("#3F3F46"), 8)
                 layoutParams = LinearLayout.LayoutParams(0, dp(context, 38), 1f).apply {
                     marginStart = dp(context, 3)
                     marginEnd = dp(context, 3)
@@ -307,6 +318,140 @@ object WidgetCustomizerHelper {
         dpadRow.addView(makeDirBtn("↓") { updateOffset(0, 1) })
         dpadRow.addView(makeDirBtn("→") { updateOffset(1, 0) })
         container.addView(dpadRow)
+
+        // --- 3. Full Backup Export & Import (Design + Schedule + Bells) ---
+        val backupDivider = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(context, 1)
+            ).apply {
+                bottomMargin = dp(context, 12)
+            }
+            setBackgroundColor(Color.parseColor("#2A3548"))
+        }
+        container.addView(backupDivider)
+
+        val backupTitle = TextView(context).apply {
+            text = "Резервная копия (дизайн и расписание)"
+            setTextColor(Color.parseColor("#FBFAFE"))
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(context, 8)
+            }
+        }
+        container.addView(backupTitle)
+
+        val backupRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val exportAllBtn = Button(context).apply {
+            text = "Экспорт всего"
+            setTextColor(Color.parseColor("#FBFAFE"))
+            textSize = 12.5f
+            isAllCaps = false
+            background = makePillBg(Color.parseColor("#2D2D2F"), Color.parseColor("#3F3F46"), 8)
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 40), 1f).apply {
+                marginEnd = dp(context, 6)
+            }
+            setOnClickListener {
+                val fullJson = ScheduleRepository.loadJson(context).toString(2)
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("TechScheduleFullBackup", fullJson))
+                Toast.makeText(context, "Весь дизайн и расписание скопированы в буфер", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val importAllBtn = Button(context).apply {
+            text = "Импорт настроек"
+            setTextColor(Color.parseColor("#FBFAFE"))
+            textSize = 12.5f
+            isAllCaps = false
+            background = makePillBg(Color.parseColor("#1E3A5F"), Color.parseColor("#3B82F6"), 8)
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 40), 1f)
+            setOnClickListener {
+                showFullImportDialog(context, onChanged)
+            }
+        }
+
+        backupRow.addView(exportAllBtn)
+        backupRow.addView(importAllBtn)
+        container.addView(backupRow)
+    }
+
+    private fun showFullImportDialog(context: Context, onChanged: () -> Unit) {
+        val input = EditText(context).apply {
+            hint = "Вставьте JSON резервной копии (дизайн + расписание)..."
+            setTextColor(Color.parseColor("#FBFAFE"))
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+            minLines = 6
+            maxLines = 12
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
+            background = makePillBg(Color.parseColor("#141B29"), Color.parseColor("#334155"), 8)
+        }
+
+        // Автоподстановка из буфера обмена, если там уже лежит JSON
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clipText = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
+        if (clipText.startsWith("{") && clipText.endsWith("}")) {
+            input.setText(clipText)
+        }
+
+        val wrap = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(context, 18), dp(context, 12), dp(context, 18), dp(context, 6))
+            addView(input)
+        }
+
+        AlertDialog.Builder(context)
+            .setTitle("Импорт всех настроек и расписания")
+            .setView(wrap)
+            .setPositiveButton("Загрузить") { _, _ ->
+                val raw = input.text.toString().trim()
+                if (raw.isEmpty()) {
+                    Toast.makeText(context, "Поле пустое", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                try {
+                    val parsed = JSONObject(raw)
+                    if (!parsed.has("schedule") && !parsed.has("appearance") && !parsed.has("bells")) {
+                        Toast.makeText(context, "Неверный формат файла настроек", Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    val current = ScheduleRepository.loadJson(context)
+                    if (parsed.has("appearance")) {
+                        current.put("appearance", parsed.getJSONObject("appearance"))
+                    }
+                    if (parsed.has("schedule")) {
+                        current.put("schedule", parsed.getJSONObject("schedule"))
+                    }
+                    if (parsed.has("bells")) {
+                        current.put("bells", parsed.getJSONArray("bells"))
+                    }
+                    if (parsed.has("apiBaseUrl")) {
+                        current.put("apiBaseUrl", parsed.optString("apiBaseUrl"))
+                    }
+                    ScheduleRepository.saveJson(context, current)
+                    ScheduleWidgetProvider.refreshAllWidgets(context)
+                    onChanged()
+                    Toast.makeText(context, "Дизайн, расписание и звонки загружены!", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Ошибка JSON: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     fun applyPreviewScaleAndTransforms(
@@ -327,6 +472,36 @@ object WidgetCustomizerHelper {
     ) {
         val root = ScheduleRepository.loadJson(context)
         val density = context.resources.displayMetrics.density
+        val primaryColor = Color.parseColor("#FBFAFE")
+
+        // Обновляем цвет акцентного прямоугольника в превью на сплошной #2D2D2F
+        val leftCard = heroIconWrap?.parent?.parent as? View
+        if (leftCard != null && ScheduleRepository.getLeftCardStyle(root) == "charcoal") {
+            leftCard.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f * density
+                setColor(Color.parseColor("#2D2D2F"))
+            }
+        }
+
+        // Основной текст #FBFAFE (побочный текст не трогаем)
+        heroTitleTv?.setTextColor(primaryColor)
+        heroTimeTv?.setTextColor(primaryColor)
+        rightTitleTv?.setTextColor(primaryColor)
+
+        // Бегущая дорожка только для названия урока слева при нажатии на него
+        heroTitleTv?.apply {
+            isSingleLine = true
+            maxLines = 1
+            ellipsize = if (previewMarqueeActive) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+            marqueeRepeatLimit = -1
+            isSelected = previewMarqueeActive
+            setOnClickListener {
+                previewMarqueeActive = !previewMarqueeActive
+                ellipsize = if (previewMarqueeActive) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+                isSelected = previewMarqueeActive
+            }
+        }
 
         statusTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
         heroTitleTv?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f * fontScale)

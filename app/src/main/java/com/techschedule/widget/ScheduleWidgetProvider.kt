@@ -7,8 +7,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -22,6 +24,9 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.techschedule.widget.ACTION_REFRESH"
+        const val ACTION_TOGGLE_HERO_MARQUEE = "com.techschedule.widget.ACTION_TOGGLE_HERO_MARQUEE"
+
+        private var isHeroMarqueeActive: Boolean = false
 
         fun refreshAllWidgets(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
@@ -110,6 +115,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val leftStyle = ScheduleRepository.getLeftCardStyle(root)
             val showNum = ScheduleRepository.showLessonNumbers(root)
             val fontScale = ScheduleRepository.getFontScale(root)
+            val primaryTextColor = Color.parseColor("#FBFAFE")
 
             views.setViewVisibility(R.id.widget_bg_image, View.GONE)
             views.setInt(R.id.widget_root, "setBackgroundResource", resolveBgDrawable(opacity))
@@ -147,6 +153,13 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_hero_countdown, "Отдых до завтра")
             }
 
+            views.setTextColor(R.id.widget_hero_title, primaryTextColor)
+            views.setTextColor(R.id.widget_hero_time, primaryTextColor)
+            views.setTextColor(R.id.widget_right_header, primaryTextColor)
+
+            // Бегущая дорожка только для левого названия урока при нажатии на него
+            views.setBoolean(R.id.widget_hero_title, "setSelected", isHeroMarqueeActive)
+
             views.setTextViewTextSize(R.id.widget_hero_title, TypedValue.COMPLEX_UNIT_SP, 14.5f * fontScale)
             views.setTextViewTextSize(R.id.widget_hero_room, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
             views.setTextViewTextSize(R.id.widget_hero_time, TypedValue.COMPLEX_UNIT_SP, 13f * fontScale)
@@ -180,6 +193,14 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
 
+            // Клик по названию урока слева включает/выключает бегущую строку
+            val toggleMarqueeIntent = Intent(context, ScheduleWidgetProvider::class.java).apply {
+                action = ACTION_TOGGLE_HERO_MARQUEE
+            }
+            val toggleMarqueePi = PendingIntent.getBroadcast(context, 2002, toggleMarqueeIntent, flags)
+            views.setOnClickPendingIntent(R.id.widget_hero_title, toggleMarqueePi)
+
+            // Клик по остальной левой карточке открывает приложение
             val openAppPi = PendingIntent.getActivity(
                 context,
                 2001,
@@ -208,8 +229,12 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            refreshAllWidgets(context)
+        when (intent.action) {
+            ACTION_REFRESH -> refreshAllWidgets(context)
+            ACTION_TOGGLE_HERO_MARQUEE -> {
+                isHeroMarqueeActive = !isHeroMarqueeActive
+                refreshAllWidgets(context)
+            }
         }
     }
 }
