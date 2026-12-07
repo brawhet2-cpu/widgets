@@ -93,6 +93,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var parserAnalyzeBtn: TextView
     private lateinit var parserErrorTv: TextView
     private lateinit var parserResultBox: LinearLayout
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        WidgetCustomizerHelper.handleActivityResult(this, requestCode, resultCode, data)
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
