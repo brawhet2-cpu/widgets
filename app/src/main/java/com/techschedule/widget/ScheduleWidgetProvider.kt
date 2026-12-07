@@ -110,7 +110,6 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val leftStyle = ScheduleRepository.getLeftCardStyle(root)
             val showNum = ScheduleRepository.showLessonNumbers(root)
             val fontScale = ScheduleRepository.getFontScale(root)
-            val today = ScheduleRepository.todayKey()
 
             views.setViewVisibility(R.id.widget_bg_image, View.GONE)
             views.setInt(R.id.widget_root, "setBackgroundResource", resolveBgDrawable(opacity))
@@ -125,12 +124,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             val timeline = ScheduleRepository.computeTimeline(context)
             val hero = timeline.hero
 
-            val topKicker = if (hero != null) {
-                timeline.statusKicker
-            } else {
-                ScheduleRepository.DAY_FULL[today] ?: timeline.statusKicker
-            }
-            views.setTextViewText(R.id.widget_status_badge, topKicker)
+            views.setTextViewText(R.id.widget_status_badge, timeline.statusKicker)
             views.setTextViewTextSize(R.id.widget_status_badge, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
 
             if (hero != null) {

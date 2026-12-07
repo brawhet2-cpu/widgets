@@ -9,11 +9,13 @@ import android.widget.RemoteViewsService
 
 class ScheduleWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        return ScheduleRemoteViewsFactory(this.applicationContext)
+        return ScheduleRemoteViewsFactory(applicationContext)
     }
 }
 
-class ScheduleRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
+private class ScheduleRemoteViewsFactory(
+    private val context: Context
+) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: List<ResolvedLesson> = emptyList()
     private var showNumbers: Boolean = false
@@ -31,42 +33,49 @@ class ScheduleRemoteViewsFactory(private val context: Context) : RemoteViewsServ
         val root = ScheduleRepository.loadJson(context)
         showNumbers = ScheduleRepository.showLessonNumbers(root)
         fontScale = ScheduleRepository.getFontScale(root)
-        val timeline = ScheduleRepository.computeTimeline(context)
-        items = timeline.upcoming
+        items = ScheduleRepository.computeTimeline(context).upcoming
     }
 
     override fun onDestroy() {
         items = emptyList()
     }
 
-    override fun getCount(): Int = items.size
+    // Если список не пустой, добавляем 1 пустую строку-буфер в самый низ, чтобы последний урок не обрезался краем виджета
+    override fun getCount(): Int = if (items.isEmpty()) 0 else items.size + 1
 
     override fun getViewAt(position: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_row_lesson)
-        if (position < 0 || position >= items.size) return views
-
-        val resolved = items[position]
-        val lesson = resolved.lesson
-
-        views.setImageViewResource(R.id.row_icon, ScheduleRepository.iconResFor(lesson.icon))
-
-        val baseTitle = lesson.shortName.ifBlank { lesson.subject }
-        val titleStr = if (showNumbers) "${lesson.lessonNumber}. $baseTitle" else baseTitle
-        views.setTextViewText(R.id.row_title, titleStr)
-        views.setTextViewTextSize(R.id.row_title, TypedValue.COMPLEX_UNIT_SP, 11.5f * fontScale)
-
-        views.setTextViewText(R.id.row_time, resolved.bell.start)
-        views.setTextViewTextSize(R.id.row_time, TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
-
-        if (lesson.room.isNotBlank()) {
-            views.setViewVisibility(R.id.row_room, View.VISIBLE)
-            views.setTextViewText(R.id.row_room, lesson.room)
-            views.setTextViewTextSize(R.id.row_room, TypedValue.COMPLEX_UNIT_SP, 9.5f * fontScale)
-        } else {
-            views.setViewVisibility(R.id.row_room, View.GONE)
+        val rv = RemoteViews(context.packageName, R.layout.widget_row_lesson)
+        if (position >= items.size) {
+            rv.setViewVisibility(R.id.row_icon, View.INVISIBLE)
+            rv.setTextViewText(R.id.row_title, "")
+            rv.setTextViewText(R.id.row_time, "")
+            rv.setTextViewText(R.id.row_room, "")
+            rv.setViewVisibility(R.id.row_room, View.GONE)
+            return rv
         }
 
-        return views
+        val item = items[position]
+        val baseTitle = item.lesson.shortName.ifBlank { item.lesson.subject }
+        val title = if (showNumbers) "${item.lesson.lessonNumber}. $baseTitle" else baseTitle
+
+        rv.setViewVisibility(R.id.row_icon, View.VISIBLE)
+        rv.setImageViewResource(R.id.row_icon, ScheduleRepository.iconResFor(item.lesson.icon))
+
+        rv.setTextViewText(R.id.row_title, title)
+        rv.setTextViewTextSize(R.id.row_title, TypedValue.COMPLEX_UNIT_SP, 11.5f * fontScale)
+
+        rv.setTextViewText(R.id.row_time, item.bell.start)
+        rv.setTextViewTextSize(R.id.row_time, TypedValue.COMPLEX_UNIT_SP, 10.5f * fontScale)
+
+        if (item.lesson.room.isNotBlank()) {
+            rv.setTextViewText(R.id.row_room, item.lesson.room)
+            rv.setTextViewTextSize(R.id.row_room, TypedValue.COMPLEX_UNIT_SP, 10f * fontScale)
+            rv.setViewVisibility(R.id.row_room, View.VISIBLE)
+        } else {
+            rv.setViewVisibility(R.id.row_room, View.GONE)
+        }
+
+        return rv
     }
 
     override fun getLoadingView(): RemoteViews? = null

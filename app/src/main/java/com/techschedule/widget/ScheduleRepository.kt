@@ -515,10 +515,25 @@ object ScheduleRepository {
             ResolvedLesson(lesson, bell, toMin(bell.start), toMin(bell.end))
         }
 
+        val morningStartMin = 8 * 60 // 08:00 (480 мин)
         val activeIdx = active.indexOfFirst { nowMin in it.startMin until it.endMin }
         val nextIdx = active.indexOfFirst { it.startMin > nowMin }
 
         return when {
+            // До 08:00 утра: чистый статус слева, день недели остаётся в правом верхнем углу
+            active.isNotEmpty() && nowMin < morningStartMin -> {
+                val firstLesson = active.first()
+                TimelineResult(
+                    statusKicker = "Утро",
+                    hero = firstLesson,
+                    countdownLabel = "Старт в ${firstLesson.bell.start}",
+                    progressPercent = 0,
+                    rightTitle = "Сегодня",
+                    rightDayLabel = DAY_SHORT[dayKey] ?: "Пн",
+                    upcoming = active.drop(1).take(maxCount)
+                )
+            }
+            // Идёт урок
             activeIdx != -1 -> {
                 val hero = active[activeIdx]
                 val left = (hero.endMin - nowMin).coerceAtLeast(0)
@@ -534,6 +549,7 @@ object ScheduleRepository {
                     upcoming = active.drop(activeIdx + 1).take(maxCount)
                 )
             }
+            // С 08:00 до начала 1-го урока (08:00–08:10) и все перемены между уроками
             nextIdx != -1 -> {
                 val hero = active[nextIdx]
                 val waitMin = (hero.startMin - nowMin).coerceAtLeast(0)
@@ -547,6 +563,7 @@ object ScheduleRepository {
                     upcoming = active.drop(nextIdx + 1).take(maxCount)
                 )
             }
+            // После окончания уроков и до 08:00 следующего дня: день недели остаётся в правом верхнем углу
             else -> {
                 val tomorrowKey = nextDayKey(dayKey)
                 val tomorrowList = getDayLessons(root, tomorrowKey, false).map { lesson ->
@@ -555,7 +572,7 @@ object ScheduleRepository {
                 }
                 val isWeekendToday = (dayKey == "sat" || dayKey == "sun") && active.isEmpty()
                 TimelineResult(
-                    statusKicker = DAY_SHORT[dayKey] ?: "Пн",
+                    statusKicker = "Вне уроков",
                     hero = null,
                     countdownLabel = if (isWeekendToday) "Отдых" else "Уроки закончились",
                     progressPercent = 0,
